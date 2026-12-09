@@ -1,0 +1,9 @@
+{
+  "name": "Costa Cup 2026",
+  "short_name": "Costa Cup",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f4f1",
+  "theme_color": "#0f4c2e",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

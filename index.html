@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f4c2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Costa Cup 2026</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <h1 id="title">Costa Cup 2026</h1>
+  <span id="status"></span>
+  <button id="gear" data-tab="setup" aria-label="Oppsett">⚙</button>
+</header>
+<main id="main"></main>
+<nav id="nav" hidden>
+  <button data-tab="play">Spill</button>
+  <button data-tab="board">Tavle</button>
+  <button data-tab="live">Live</button>
+  <button data-tab="games">Leker</button>
+  <button data-tab="day">Dagen</button>
+</nav>
+<script src="config.js"></script>
+<script src="courses.js"></script>
+<script src="store.js"></script>
+<script src="logic.js"></script>
+<script src="day.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
