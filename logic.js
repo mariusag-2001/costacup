@@ -4,13 +4,15 @@
   const PIDS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
   const HOLES = Array.from({ length: 18 }, (_, i) => i + 1);
 
+  // Lag 1 (a) = Skoda, lag 2 (b) = Tesla. Hcp tomt = ingen slag på dag 1; dag 2 og 3 regnes ut fra dag 1.
+  const NAMES = [['Marius', 'b'], ['Ørjan', 'b'], ['Jonas', 'b'], ['Petter Ø', 'b'], ['Mikkel', 'a'], ['Truls', 'a'], ['Petter S', 'a'], ['Bjarte', 'a']];
   const DEFAULTS = {
-    cfg: { name: 'Costa Cup 2026', allowance: 100, teamA: 'Lag Rød', teamB: 'Lag Blå' },
-    players: Object.fromEntries(PIDS.map((p, i) => [p, { name: i === 0 ? 'Marius' : 'Spiller ' + (i + 1), hcp: 18, team: i % 2 ? 'b' : 'a' }])),
+    cfg: { name: 'Costa Cup 2026', allowance: 100, teamA: 'Lag Skoda', teamB: 'Lag Tesla' },
+    players: Object.fromEntries(PIDS.map((p, i) => [p, { name: NAMES[i][0], hcp: '', team: NAMES[i][1] }])),
     rounds: {
-      r1: { day: 'Torsdag', course: 'lauro_ab', tee: 'yellow', format: 'best', g1: 'p1,p2,p3,p4', g2: 'p5,p6,p7,p8' },
-      r2: { day: 'Fredag', course: 'guadalhorce', tee: 'yellow', format: 'sum', g1: 'p1,p2,p7,p8', g2: 'p3,p4,p5,p6' },
-      r3: { day: 'Lørdag', course: 'calanova', tee: 'yellow', format: 'single', g1: 'p1,p2,p5,p6', g2: 'p3,p4,p7,p8' }
+      r1: { day: 'Torsdag', course: 'lauro_ab', tee: 'yellow', format: 'team', g1: 'p1,p2,p3,p4', g2: 'p5,p6,p7,p8' },
+      r2: { day: 'Fredag', course: 'guadalhorce', tee: 'yellow', format: 'none', g1: 'p1,p2,p7,p8', g2: 'p3,p4,p5,p6' },
+      r3: { day: 'Lørdag', course: 'calanova', tee: 'yellow', format: 'none', g1: 'p1,p2,p5,p6', g2: 'p3,p4,p7,p8' }
     }
   };
 
@@ -41,15 +43,57 @@
     const parTotal = par.reduce((a, b) => a + b, 0);
     const par3 = HOLES.filter(h => par[h - 1] === 3);
     const par5 = HOLES.filter(h => par[h - 1] === 5);
-    const ld = rd.ld ? nums(rd.ld).filter(Boolean)
-      : (c.ld || [par5.find(h => h <= 9), par5.find(h => h > 9)]).filter(Boolean);
-    return { name: c.name, note: c.note, tee, par, si, parTotal, len: tee.len, par3, ld };
+    // Maks ett hull per runde på lengste drive og ett på nærmest flagget.
+    const ld = (rd.ld ? nums(rd.ld) : (c.ld || [par5[0]])).filter(Boolean).slice(0, 1);
+    const ctp = (rd.ctp ? nums(rd.ctp) : (c.ctp || [par3[0]])).filter(Boolean).slice(0, 1);
+    return { name: c.name, note: c.note, tee, par, si, parTotal, len: tee.len, par3, ld, ctp };
+  }
+
+  // Slag på ett hull. Plukket opp teller som netto dobbeltbogey (par + 2 + handicapslag).
+  function holeGross(d, r, p, h, c, ph) {
+    const s = score(d, r, p, h);
+    if (!done(s)) return null;
+    return s.x ? c.par[h - 1] + 2 + strokes(ph, c.si[h - 1]) : s.g;
+  }
+
+  function grossLine(d, r, p) {
+    const c = card(d, r), ph = playingHcp(d, r, p);
+    let thru = 0, g = 0, par = 0;
+    for (const h of HOLES) {
+      const v = holeGross(d, r, p, h, c, ph);
+      if (v === null) continue;
+      thru++; g += v; par += c.par[h - 1];
+    }
+    return { thru, strokes: g, over: g - par };
+  }
+
+  // Hcp fra spilleren selv (dag 1). Tomt = ingen.
+  function startIndex(d, p) {
+    const v = d.players[p].hcp;
+    return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+  }
+
+  // Dag 2 og 3: hcp regnes ut fra slagene på dag 1 (som en handicapdifferanse), 0 til 36.
+  function derivedIndex(d, p) {
+    const g = grossLine(d, ROUNDS[0], p);
+    if (g.thru < 18) return null;
+    const c = card(d, ROUNDS[0]);
+    return Math.min(36, Math.max(0, Math.round((g.strokes - c.tee.cr) * 113 / c.tee.slope * 10) / 10));
+  }
+
+  function hcpIndex(d, r, p) {
+    if (r === ROUNDS[0]) return startIndex(d, p);
+    const o = d.players[p].hcp2;
+    if (o !== '' && o != null && Number.isFinite(Number(o))) return Number(o);
+    const v = derivedIndex(d, p);
+    return v !== null ? v : startIndex(d, p);
   }
 
   function playingHcp(d, r, p) {
+    const idx = hcpIndex(d, r, p);
+    if (idx === null) return 0;
     const c = card(d, r);
-    const hcp = Number(d.players[p].hcp) || 0;
-    const course = hcp * c.tee.slope / 113 + (c.tee.cr - c.parTotal);
+    const course = idx * c.tee.slope / 113 + (c.tee.cr - c.parTotal);
     return Math.round(course * (Number(d.cfg.allowance) || 100) / 100);
   }
 
@@ -112,6 +156,7 @@
   // Lagkamper (matchplay på stablefordpoeng).
   function matches(d, r) {
     const fmt = d.rounds[r].format, list = [];
+    if (fmt === 'team' || fmt === 'none') return list;
     for (const g of ['g1', 'g2']) {
       const m = group(d, r, g);
       const a = m.filter(p => d.players[p].team === 'a'), b = m.filter(p => d.players[p].team === 'b');
@@ -142,12 +187,47 @@
     });
   }
 
+  // Lagkamp på dagen: samlet netto stableford og samlet slag over par. Ett lagpoeng for hver.
+  function teamTotals(d, r) {
+    const all = group(d, r, 'g1').concat(group(d, r, 'g2')), c = card(d, r);
+    const holes = HOLES.filter(h => all.every(p => done(score(d, r, p, h))));
+    const side = t => {
+      let pts = 0, over = 0;
+      for (const p of all.filter(x => d.players[x].team === t)) {
+        const ph = playingHcp(d, r, p);
+        for (const h of holes) { pts += points(d, r, p, h, c, ph, true); over += holeGross(d, r, p, h, c, ph) - c.par[h - 1]; }
+      }
+      return { pts, over };
+    };
+    const a = side('a'), b = side('b');
+    const win = (x, y, low) => x === y ? 0.5 : (low ? x < y : x > y) ? 1 : 0;
+    const got = holes.length ? win(a.pts, b.pts, false) + win(a.over, b.over, true) : 0;
+    const over = holes.length === 18;
+    return { holes: holes.length, a, b, over, ptsA: over ? got : 0, ptsB: over ? 2 - got : 0, projA: got, projB: holes.length ? 2 - got : 0 };
+  }
+
   function teamScore(d) {
-    const t = { a: 0, b: 0, projA: 0, projB: 0 };
-    for (const r of ROUNDS) for (const m of matches(d, r)) {
-      t.a += m.ptsA; t.b += m.ptsB; t.projA += m.projA; t.projB += m.projB;
+    const t = { a: 0, b: 0, projA: 0, projB: 0, possible: 0 };
+    for (const r of ROUNDS) {
+      if (d.rounds[r].format === 'team') {
+        const x = teamTotals(d, r);
+        t.a += x.ptsA; t.b += x.ptsB; t.projA += x.projA; t.projB += x.projB; t.possible += 2;
+        continue;
+      }
+      for (const m of matches(d, r)) {
+        t.a += m.ptsA; t.b += m.ptsB; t.projA += m.projA; t.projB += m.projB; t.possible += m.worth;
+      }
     }
     return t;
+  }
+
+  // Dag 1: den med flest slag spanderer pils på alle.
+  function beer(d) {
+    const r = ROUNDS[0];
+    const rows = PIDS.map(p => ({ p, g: grossLine(d, r, p) })).filter(x => x.g.thru);
+    if (!rows.length) return null;
+    const top = Math.max(...rows.map(x => x.g.over)), w = rows.filter(x => x.g.over === top);
+    return { who: w.map(x => x.p), final: rows.length === PIDS.length && rows.every(x => x.g.thru === 18), strokes: w[0].g.strokes, over: top, thru: w[0].g.thru };
   }
 
   // Skins: laveste netto alene vinner hullet, uavgjort ruller videre.
@@ -182,5 +262,6 @@
   }
 
   window.Golf = { ROUNDS, PIDS, HOLES, build, card, playingHcp, strokes, score, done, points, jokerHole,
-    roundStats, standings, group, groupOf, matches, teamScore, skins, snake };
+    roundStats, standings, group, groupOf, matches, teamScore, teamTotals, beer, skins, snake,
+    holeGross, grossLine, startIndex, derivedIndex, hcpIndex };
 })();

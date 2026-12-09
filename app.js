@@ -20,6 +20,7 @@
   const admin = () => ui.me === 'p1';
   const signed = n => (n > 0 ? '+' : '') + n;
   const half = n => String(n).replace('.5', '½').replace(/^0½/, '½');
+  const who = list => list.map(name).join(', ');
 
   // ---------- Innlogging ----------
   function viewLogin() {
@@ -32,7 +33,7 @@
         <button class="link" data-act="back">Tilbake</button><p id="pinmsg" class="warn"></p></section>`;
     }
     return `<section class="card login"><h2>Hvem er du?</h2>
-      ${G.PIDS.map(p => `<button class="who" data-act="who" data-p="${p}">${dot(p)}${name(p)}<small>hcp ${esc(d.players[p].hcp)}</small></button>`).join('')}
+      ${G.PIDS.map(p => `<button class="who" data-act="who" data-p="${p}">${dot(p)}${name(p)}<small>${d.players[p].hcp === '' ? '' : 'hcp ' + esc(d.players[p].hcp)}</small></button>`).join('')}
     </section>`;
   }
 
@@ -65,7 +66,7 @@
     const canJoker = !G.done(s) && (jokerHere || jokerFree);
     const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-p="${p}" data-v="${val}">${label}</button>`;
     return `<section class="card player ${jokerHere ? 'jokered' : ''}">
-      <header>${dot(p)}<b>${name(p)}</b><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
+      <header>${dot(p)}<b>${name(p)}</b><small class="sh">spillehcp ${ph}</small><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
         <span class="tot">${total} p</span></header>
       <div class="stepper">
         <button data-act="score" data-p="${p}" data-v="-1" aria-label="Ett slag mindre">−</button>
@@ -88,9 +89,8 @@
     if (!ui.holeSet) { ui.hole = firstOpenHole(); ui.holeSet = true; }
     const c = G.card(d, ui.r), h = ui.hole, snake = G.snake(d, ui.r, ui.g);
     const comps = [];
-    if (c.par[h - 1] === 3) comps.push(compRow(h, 'ctp', 'Nærmest flagget', 'm'));
+    if (c.ctp.includes(h)) comps.push(compRow(h, 'ctp', 'Nærmest flagget', 'm'));
     if (c.ld.includes(h)) comps.push(compRow(h, 'ld', 'Lengste drive', 'm'));
-    if (h === 18) comps.push(compRow(h, 'lp', 'Lengste putt', 'm'));
     return `${roundTabs()}
       <div class="seg small">${['g1', 'g2'].map((g, i) => `<button class="${ui.g === g ? 'on' : ''}" data-act="group" data-g="${g}">Flight ${i + 1}</button>`).join('')}</div>
       <div class="holenav"><button data-act="hole" data-v="-1" ${h === 1 ? 'disabled' : ''} aria-label="Forrige hull">‹</button>
@@ -107,27 +107,52 @@
   }
 
   // ---------- Tavle ----------
+  function beerCard() {
+    if (ui.r !== G.ROUNDS[0]) return '';
+    const b = G.beer(d);
+    return `<section class="card beer"><h3>Pilsregningen</h3>${b
+      ? `<div class="line"><span>${b.final ? 'Mest slag på dag 1' : 'Foreløpig mest slag'}</span><b>${who(b.who)}<small>${b.final ? b.strokes + ' slag' : signed(b.over) + ' over par etter ' + b.thru + ' hull'}</small></b></div>`
+      : ''}<p class="muted">Den med flest slag på hele runden spanderer pils på alle.</p></section>`;
+  }
+
   function viewBoard() {
     const team = G.teamScore(d), table = G.standings(d), today = Object.fromEntries(G.standings(d, [ui.r]).map(x => [x.p, x]));
+    const gross = G.PIDS.map(p => {
+      const per = G.ROUNDS.map(r => G.grossLine(d, r, p));
+      return { p, per, strokes: per.reduce((a, g) => a + g.strokes, 0), over: per.reduce((a, g) => a + g.over, 0), thru: per.reduce((a, g) => a + g.thru, 0) };
+    }).sort((a, b) => (b.thru > 0) - (a.thru > 0) || a.over - b.over || b.thru - a.thru);
+    const fmt = d.rounds[ui.r].format, tt = fmt === 'team' ? G.teamTotals(d, ui.r) : null, matches = G.matches(d, ui.r);
+    const cls = (x, y, low) => x === y ? '' : (low ? x < y : x > y) ? 'good' : '';
     return `<section class="teams">
         <div class="a"><span>${teamName('a')}</span><b>${half(team.a)}</b></div>
         <div class="b"><span>${teamName('b')}</span><b>${half(team.b)}</b></div></section>
-      <p class="muted center">Slik det står akkurat nå: ${half(team.projA)} – ${half(team.projB)} (av 12)</p>
-      <section class="card"><h3>Individuelt (netto stableford)</h3>
+      <p class="muted center">Slik det står akkurat nå: ${half(team.projA)} – ${half(team.projB)} (av ${team.possible})</p>
+      ${beerCard()}
+      <section class="card"><h3>Med handicap (netto stableford)</h3>
         <table><tr><th>#</th><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Sum</th><th>±</th></tr>
         ${table.map((x, i) => `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${dot(x.p)}${name(x.p)}</td>
           ${x.per.map(t => `<td>${t.thru ? t.pts : '·'}</td>`).join('')}<td><b>${x.pts}</b></td><td class="${x.diff > 0 ? 'good' : ''}">${x.thru ? signed(x.diff) : '·'}</td></tr>`).join('')}
         </table><p class="muted">± = poeng mot 2 per spilte hull. Hull i dag: ${esc(d.rounds[ui.r].day)} ${G.PIDS.reduce((m, p) => Math.max(m, today[p].thru), 0)}.</p></section>
+      <section class="card"><h3>Slag (brutto, over par)</h3>
+        <table><tr><th>#</th><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Slag</th><th>±</th></tr>
+        ${gross.map((x, i) => `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${dot(x.p)}${name(x.p)}</td>
+          ${x.per.map(g => `<td>${g.thru ? signed(g.over) : '·'}</td>`).join('')}<td>${x.thru ? x.strokes : '·'}</td><td class="${x.over < 0 ? 'good' : ''}"><b>${x.thru ? signed(x.over) : '·'}</b></td></tr>`).join('')}
+        </table><p class="muted">Plukket opp telles som netto dobbeltbogey.</p></section>
       ${roundTabs()}
+      ${tt ? `<section class="card"><h3>Lagkamp ${esc(d.rounds[ui.r].day.toLowerCase())}</h3>
+        <table><tr><th class="l"></th><th>${teamName('a')}</th><th>${teamName('b')}</th></tr>
+        <tr><td class="l">Netto poeng</td><td class="${cls(tt.a.pts, tt.b.pts)}"><b>${tt.a.pts}</b></td><td class="${cls(tt.b.pts, tt.a.pts)}"><b>${tt.b.pts}</b></td></tr>
+        <tr><td class="l">Slag over par</td><td class="${cls(tt.a.over, tt.b.over, true)}"><b>${signed(tt.a.over)}</b></td><td class="${cls(tt.b.over, tt.a.over, true)}"><b>${signed(tt.b.over)}</b></td></tr></table>
+        <p class="muted">Ett lagpoeng for netto og ett for slag. Teller de ${tt.holes} hullene alle åtte har ført.</p></section>` : ''}
       ${battleCard()}
-      <section class="card"><h3>Lagkamper – ${{ best: 'beste ball', sum: 'begge teller', single: 'singel' }[d.rounds[ui.r].format]}</h3>
-        ${G.matches(d, ui.r).map(m => {
+      ${matches.length ? `<section class="card"><h3>Lagkamper – ${{ best: 'beste ball', sum: 'begge teller', single: 'singel' }[fmt]}</h3>
+        ${matches.map(m => {
           const lead = m.up > 0 ? 'a' : m.up < 0 ? 'b' : '';
           const status = !m.thru ? 'Ikke startet' : !m.up ? 'Likt' : `${Math.abs(m.up)} opp`;
           return `<div class="match"><span class="${lead === 'a' ? 'lead' : ''}">${m.a.map(name).join(' / ')}</span>
             <span class="status ${lead}">${status}<small>${m.over ? 'Ferdig' : m.thru ? 'etter ' + m.thru : ''}</small></span>
             <span class="r ${lead === 'b' ? 'lead' : ''}">${m.b.map(name).join(' / ')}</span></div>`;
-        }).join('')}</section>`;
+        }).join('')}</section>` : ''}`;
   }
 
   // ---------- Live ----------
@@ -186,10 +211,10 @@
   // ---------- Leker ----------
   function viewGames() {
     const c = G.card(d, ui.r), sk = G.skins(d, ui.r);
-    const list = [...c.par3.map(h => [h, 'ctp', 'Nærmest flagget']), ...c.ld.map(h => [h, 'ld', 'Lengste drive']), [18, 'lp', 'Lengste putt']].sort((a, b) => a[0] - b[0]);
+    const list = [...c.ctp.map(h => [h, 'ctp', 'Nærmest flagget']), ...c.ld.map(h => [h, 'ld', 'Lengste drive'])].sort((a, b) => a[0] - b[0]);
     const skinRows = Object.entries(sk.won).sort((a, b) => b[1] - a[1]);
     return `${roundTabs()}
-      <section class="card"><h3>Hullkonkurranser</h3>${list.map(([h, type, label]) => {
+      <section class="card"><h3>Hullkonkurranser</h3><p class="muted">Ett hull med lengste drive og ett med nærmest flagget per runde.</p>${list.map(([h, type, label]) => {
         const v = d.comps[ui.r]?.[`h${h}_${type}`];
         return `<div class="line"><span>Hull ${h} · ${label}</span><b>${v ? `${name(v.pid)} · ${esc(v.d)} m` : '–'}</b></div>`;
       }).join('')}</section>
@@ -205,7 +230,10 @@
         <p><b>Skins:</b> laveste netto alene vinner. Likt: potten ruller videre.</p>
         <p><b>Flightkampen:</b> flight mot flight i seks øvelser hver dag.</p>
         <p><b>GolfBox:</b> alle spiller egen ball. Offisielt kort ligger under Dagen, uten joker.</p>
-        <p><b>Lag:</b> torsdag beste ball, fredag legges begges poeng sammen, lørdag singel. 4 lagpoeng hver dag.</p></section>`;
+        <p><b>Handicap:</b> dag 1 spilles med oppgitt hcp (tomt = ingen slag). Dag 2 og 3 spilles på hcp regnet ut fra hva du slo på dag 1.</p>
+        <p><b>Begge veier:</b> alle konkurrerer både med handicap (netto stableford) og på slag (brutto).</p>
+        <p><b>Pils:</b> den med flest slag på dag 1 spanderer pils på alle.</p>
+        <p><b>Lag:</b> torsdag lagkamp, ${esc(d.cfg.teamA)} mot ${esc(d.cfg.teamB)}. Samlet netto poeng og samlet slag, ett lagpoeng hver.</p></section>`;
   }
 
   // ---------- Statistikk ----------
@@ -237,7 +265,6 @@
   }
 
   // ---------- Dagen ----------
-  const who = list => list.map(name).join(', ');
   const winners = list => list.length > 3 ? `Delt på ${list.length}` : who(list);
 
   function battleCard() {
@@ -298,6 +325,7 @@
     if (!b.rows.length) return roundTabs() + seg + '<section class="card"><p class="muted">Dagstavla fylles når scorene kommer inn.</p></section>';
     const holeLine = (label, h) => `<div class="line"><span>${label}</span><b>Hull ${h.h} (par ${h.par})<small>${(h.avg > 0 ? '+' : '') + h.avg.toFixed(1).replace('.', ',')} i snitt</small></b></div>`;
     return `${roundTabs()}${seg}
+      ${beerCard()}
       <button class="primary big showbtn" data-act="showstart">Start kveldsshowet</button>
       ${battleCard()}
       ${dayList('Dagens vinkler', b.angles)}
@@ -312,13 +340,16 @@
     const select = (path, val, opts) => `<select data-path="${path}" ${lock}>${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     return `${admin() ? '' : '<p class="warn center">Bare Marius kan endre oppsettet.</p>'}
       <section class="card"><h3>Spillere</h3>
-        <div class="prow head"><span>Navn</span><span>Hcp</span><span>Lag</span></div>
+        <div class="prow head"><span>Navn</span><span>Hcp dag 1</span><span>Hcp 2–3</span><span>Lag</span></div>
         ${G.PIDS.map(p => `<div class="prow">${input(`players/${p}/name`, d.players[p].name, 'maxlength="20"')}
-          ${input(`players/${p}/hcp`, d.players[p].hcp, 'inputmode="decimal"')}
+          ${input(`players/${p}/hcp`, d.players[p].hcp, 'inputmode="decimal" placeholder="–"')}
+          ${input(`players/${p}/hcp2`, d.players[p].hcp2 ?? '', 'inputmode="decimal" placeholder="auto"')}
           ${select(`players/${p}/team`, d.players[p].team, [['a', d.cfg.teamA], ['b', d.cfg.teamB]])}</div>`).join('')}
         <label class="field">Navn på lag 1 ${input('cfg/teamA', d.cfg.teamA, 'maxlength="20"')}</label>
         <label class="field">Navn på lag 2 ${input('cfg/teamB', d.cfg.teamB, 'maxlength="20"')}</label>
-        <label class="field">Hcp-andel i % ${input('cfg/allowance', d.cfg.allowance, 'inputmode="numeric"')}</label></section>
+        <label class="field">Hcp-andel i % ${input('cfg/allowance', d.cfg.allowance, 'inputmode="numeric"')}</label>
+        <p class="muted">Hcp dag 1 tomt = ingen slag. Hcp 2–3 tomt = regnes ut fra dag 1 (0–36). Fyll inn bare for å overstyre.</p>
+        <p class="muted">Fra dag 1: ${G.PIDS.map(p => { const v = G.derivedIndex(d, p); return `${name(p)} ${v === null ? 'venter' : String(v).replace('.', ',')}`; }).join(' · ')}</p></section>
       ${G.ROUNDS.map(r => {
         const rd = d.rounds[r], c = G.card(d, r);
         const fl = g => [0, 1, 2, 3].map(i => `<select data-group="${r}/${g}" ${lock}>${G.PIDS.map(p => `<option value="${p}" ${G.group(d, r, g)[i] === p ? 'selected' : ''}>${name(p)}</option>`).join('')}</select>`).join('');
@@ -329,7 +360,9 @@
           ${c.note ? `<p class="warn">${esc(c.note)}</p>` : ''}
           <label class="field">Par hull 1–18 ${input(`rounds/${r}/par`, c.par.join(','))}</label>
           <label class="field">Indeks hull 1–18 ${input(`rounds/${r}/si`, c.si.join(','))}</label>
-          <label class="field">Hull med lengste drive ${input(`rounds/${r}/ld`, c.ld.join(','))}</label>
+          <label class="field">Hull med lengste drive (ett hull) ${input(`rounds/${r}/ld`, c.ld.join(','))}</label>
+          <label class="field">Hull med nærmest flagget (ett par 3-hull) ${input(`rounds/${r}/ctp`, c.ctp.join(','))}</label>
+          <label class="field">Lagkamp ${select(`rounds/${r}/format`, rd.format, [['team', 'Lag mot lag (netto og slag)'], ['none', 'Ingen lagkamp'], ['best', 'Beste ball'], ['sum', 'Begge teller'], ['single', 'Singel']])}</label>
           <div class="flight"><b>Flight 1</b>${fl('g1')}</div><div class="flight"><b>Flight 2</b>${fl('g2')}</div>
           ${dup ? '<p class="warn">En spiller står to ganger eller mangler.</p>' : ''}
           <p class="muted">Spillehandicap: ${G.PIDS.map(p => `${name(p)} ${G.playingHcp(d, r, p)}`).join(' · ')}</p>
@@ -441,15 +474,18 @@
       Store.set(`rounds/${r}/${g}`, list.join(','));
     } else if (el.dataset.path) {
       let v = el.value.trim();
-      if (/\/hcp$|allowance$/.test(el.dataset.path)) {
-        v = Number(v.replace(',', '.'));
-        if (!Number.isFinite(v)) return;
-      }
-      if (v === '') return;
-      Store.set(el.dataset.path, v);
-      if (el.dataset.path.endsWith('/course')) {
-        const base = el.dataset.path.replace('/course', '');
-        for (const k of ['par', 'si', 'ld']) Store.set(`${base}/${k}`, null);
+      if (/\/hcp2?$/.test(el.dataset.path) && v === '') Store.set(el.dataset.path, null);
+      else {
+        if (/\/hcp2?$|allowance$/.test(el.dataset.path)) {
+          v = Number(v.replace(',', '.'));
+          if (!Number.isFinite(v)) return;
+        }
+        if (v === '') return;
+        Store.set(el.dataset.path, v);
+        if (el.dataset.path.endsWith('/course')) {
+          const base = el.dataset.path.replace('/course', '');
+          for (const k of ['par', 'si', 'ld', 'ctp']) Store.set(`${base}/${k}`, null);
+        }
       }
     } else return;
     el.blur();

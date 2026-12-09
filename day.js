@@ -7,8 +7,8 @@
   // Offisielt kort: 100 % banehandicap, ingen joker. Plukket opp føres som netto dobbeltbogey.
   function official(d, r, p) {
     const c = G.card(d, r);
-    const hcp = Number(d.players[p].hcp) || 0;
-    const ch = Math.round(hcp * c.tee.slope / 113 + (c.tee.cr - c.parTotal));
+    const idx = G.startIndex(d, p);
+    const ch = idx === null ? 0 : Math.round(idx * c.tee.slope / 113 + (c.tee.cr - c.parTotal));
     const holes = G.HOLES.map(h => {
       const s = G.score(d, r, p, h), par = c.par[h - 1], n = G.strokes(ch, c.si[h - 1]);
       if (!G.done(s)) return { h, par, si: c.si[h - 1], n, gross: null, pts: null };
@@ -21,7 +21,7 @@
   }
 
   function dayPlayer(d, r, p) {
-    const c = G.card(d, r), ph = G.playingHcp(d, r, p), t = G.roundStats(d, r, p);
+    const c = G.card(d, r), ph = G.playingHcp(d, r, p), t = G.roundStats(d, r, p), gl = G.grossLine(d, r, p);
     const pts = G.HOLES.map(h => G.points(d, r, p, h, c, ph, true));
     const part = list => list.every(h => pts[h - 1] !== null) && list.length ? sum(list.map(h => pts[h - 1])) : null;
     let streak = 0, run = 0, bounce = 0, blow = null;
@@ -41,7 +41,7 @@
       front: part(G.HOLES.slice(0, 9)), back: part(G.HOLES.slice(9)),
       finish: part([16, 17, 18]), par3: part(c.par3), par5: part(G.HOLES.filter(h => c.par[h - 1] === 5)),
       // Brutto, putter og treff krever litt føring før det teller.
-      gross: t.thru === 18 && !t.pickups ? t.gross : null,
+      gross: gl.thru === 18 ? gl.strokes : null,
       putts: t.puttHoles >= 9 ? t.putts / t.puttHoles * 18 : null,
       fw: t.fwHoles >= 6 ? t.fw / t.fwHoles * 100 : null,
       gir: t.girHoles >= 9 ? t.gir / t.girHoles * 100 : null,
@@ -94,6 +94,11 @@
     add('Vannbæreren', 'Flest straffeslag', rows.map(x => ({ p: x.p, v: x.t.pen })), 'v', 'high', v => v + ' stk', true);
     add('Skogvokteren', 'Færrest fairwaytreff', rows, 'fw', 'low', v => Math.round(v) + ' %');
     add('Plukkeren', 'Flest hull plukket opp', rows.map(x => ({ p: x.p, v: x.t.pickups })), 'v', 'high', v => v + ' hull', true);
+    if (r === G.ROUNDS[0]) {
+      const b = G.beer(d);
+      if (b) shame.unshift({ title: 'Pilsregningen', sub: b.final ? 'Mest slag på dag 1. Spanderer pils på alle' : 'Foreløpig: mest slag. Spanderer pils på alle', who: b.who,
+        text: b.final ? b.strokes + ' slag' : (b.over > 0 ? '+' : '') + b.over + ' over par etter ' + b.thru + ' hull' });
+    }
     const allround = Object.entries(wins).sort((a, b) => b[1] - a[1]);
     return { rows, angles, shame, allround };
   }
