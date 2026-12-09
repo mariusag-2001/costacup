@@ -1,5 +1,5 @@
 // Appen skal kunne åpnes uten dekning. Nett først, mellomlager som reserve.
-const CACHE = 'costacup-v3';
+const CACHE = 'costacup-v4';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'courses.js', 'store.js', 'logic.js', 'day.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', e => {
@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const timeout = new Promise((_, no) => setTimeout(no, 3000));
   e.respondWith(
-    Promise.race([fetch(e.request), timeout])
+    Promise.race([fetch(e.request.url, { cache: 'no-cache' }), timeout])
       .then(res => {
         const copy = res.clone();
         if (res.ok) caches.open(CACHE).then(c => c.put(e.request, copy));

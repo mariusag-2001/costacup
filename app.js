@@ -495,5 +495,10 @@
   Store.on(() => render());
   Store.start();
   render(true);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js');
+    // Ny versjon tar over: last siden på nytt én gang så alle ser siste endring.
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
+  }
 })();
