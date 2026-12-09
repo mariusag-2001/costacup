@@ -1,6 +1,6 @@
 // Appen skal kunne åpnes uten dekning. Nett først, mellomlager som reserve.
-const CACHE = 'costacup-v9';
-const FILES = ['./', 'index.html', 'style.css', 'config.js', 'courses.js', 'store.js', 'logic.js', 'day.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
+const CACHE = 'costacup-v10';
+const FILES = ['./', 'index.html', 'style.css', 'config.js', 'courses.js', 'store.js', 'logic.js', 'day.js', 'fun.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

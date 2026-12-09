@@ -148,3 +148,16 @@ tr.sum td{background:#eef2ee;font-weight:600}
 .bigtotal{text-align:center}.bigtotal b{display:block;font-size:46px;color:var(--gold);line-height:1.1}.bigtotal span{color:var(--muted);font-size:13px}
 .bb{white-space:nowrap}.bb button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:#fff;font-size:18px;margin-left:4px}
 .pils{margin:6px 0 10px;font-size:14px}.pils a{color:var(--green2)}
+
+.alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.alert{border-radius:14px;padding:10px 12px;font-size:15px;color:#fff;background:#14211a}
+.alert.go{background:#1c7a4a}.alert.red{background:#c8102e}.alert.info{background:#e9eee9;color:var(--ink);font-size:13px}
+.alert small{opacity:.85}.alert select{width:100%;margin:8px 0;padding:10px;border-radius:10px;border:0;font-size:16px;color:#14211a;background:#fff}
+.alert .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.alert button{border:0;border-radius:12px;padding:10px 14px;font-size:15px;background:#ffffff2e;color:#fff}
+.alert button.primary{background:#fff;color:var(--ink);font-weight:700}
+.alert .count{font-size:20px;font-variant-numeric:tabular-nums}
+.alert .alk{font-size:13px}.alert .alk input{margin-right:4px}
+.sysmsg{align-self:center;text-align:center;max-width:90%;background:#e9eee9;border-radius:12px;padding:6px 12px;font-size:13px;color:var(--ink)}
+.sysmsg small{display:block;color:var(--muted);font-size:11px}
+textarea[data-path]{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}

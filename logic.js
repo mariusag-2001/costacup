@@ -7,7 +7,15 @@
   // Lag 1 (a) = Skoda, lag 2 (b) = Tesla. Hcp tomt = ingen slag på dag 1; dag 2 og 3 regnes ut fra dag 1.
   const NAMES = [['Marius', 'b'], ['Ørjan', 'b'], ['Jonas', 'b'], ['Petter Ø', 'b'], ['Mikkel', 'a'], ['Truls', 'a'], ['Petter S', 'a'], ['Bjarte', 'a']];
   const DEFAULTS = {
-    cfg: { name: 'Costa Cup 2026', allowance: 100, teamA: 'Lag Skoda', teamB: 'Lag Tesla' },
+    cfg: { name: 'Costa Cup 2026', allowance: 100, teamA: 'Lag Skoda', teamB: 'Lag Tesla',
+      // En premie per linje. @ = vinneren velger en på det andre laget, @* = hvem som helst.
+      prizePool: [
+        '@Velg en på det andre laget som må ta en shot',
+        '@Velg en på det andre laget som går med valgfritt hodeplagg i kveld (resten av gruppen velger plagget)',
+        '@Velg en på det andre laget som må hoppe i bassenget ved huset',
+        '@*Velg en valgfri spiller som må ta en shot',
+        'Få en øl av hver person på det andre laget'
+      ].join('\n') },
     players: Object.fromEntries(PIDS.map((p, i) => [p, { name: NAMES[i][0], hcp: '', team: NAMES[i][1] }])),
     rounds: {
       r1: { day: 'Torsdag', course: 'lauro_ab', tee: 'yellow', format: 'team', g1: 'p1,p2,p3,p4', g2: 'p5,p6,p7,p8' },
@@ -28,7 +36,7 @@
 
   function build(raw) {
     const d = merge(DEFAULTS, { cfg: raw.cfg, players: raw.players, rounds: raw.rounds });
-    for (const k of ['scores', 'comps', 'jokers', 'pins', 'chat', 'beers']) d[k] = raw[k] || {};
+    for (const k of ['scores', 'comps', 'jokers', 'pins', 'chat', 'beers', 'prizes', 'dares']) d[k] = raw[k] || {};
     return d;
   }
 

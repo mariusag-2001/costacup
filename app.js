@@ -8,7 +8,7 @@
   let d = G.build(Store.data);
   const ui = {
     me: localStorage.getItem(ME), tab: 'play', r: todayRound(), g: null, hole: 1, liveG: null,
-    login: null, compOpen: null, holeSet: false, dayView: 'day', cardP: null, show: null
+    login: null, compOpen: null, holeSet: false, dayView: 'day', cardP: null, show: null, pickSel: {}
   };
 
   function todayRound() {
@@ -252,6 +252,100 @@
       </table><p class="muted">Trykk 🍺 øverst på skjermen for å telle din egen. Etter midnatt og frem til kl. 05 teller pilsen på dagen før.</p></section>`;
   }
 
+  // ---------- Premier og utfordringer ----------
+  const raw = p => d.players[p]?.name || p;
+  const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  const kindText = k => k === 'chug' ? 'chugge drikken sin' : 'ta en shot';
+  const kindShort = k => k === 'chug' ? 'chugg' : 'shot';
+  const dareLabel = x => `${x.eagle ? 'Eagle' : 'Birdie'} på hull ${x.h}${x.eagle ? ` (utfordring ${x.i} av 2)` : ''}`;
+  const post = (key, p, m, t) => Store.set(`chat/${key}`, { p, m, t: t || Date.now(), sys: 1 });
+
+  function targetSelect(id, list, r, attr) {
+    return `<select ${attr}="${id}">${list.map(t => { const full = G.dareUsed(d, t, r) >= G.dareCap;
+      return `<option value="${t}" ${full ? 'disabled' : ''} ${ui.pickSel[id] === t ? 'selected' : ''}>${raw(t)}${full ? ' (full)' : ''}</option>`; }).join('')}</select>`;
+  }
+
+  function alertsHtml() {
+    if (!ui.me || !d.players[ui.me]) return '';
+    const me = ui.me, now = Date.now(), out = [];
+    const otherTeam = teamName(d.players[me].team === 'a' ? 'b' : 'a');
+    for (const x of G.dares(d, now)) {
+      const day = esc(d.rounds[x.r].day.toLowerCase());
+      if (x.p === me && x.status === 'pick') {
+        out.push(`<div class="alert go"><b>${dareLabel(x)} (${day})! Velg hvem på ${otherTeam} som tar straffen</b>
+          ${targetSelect(x.id, G.targets(d, me), x.r, 'data-dsel')}
+          <div class="row"><button class="primary" data-act="dpick" data-id="${x.id}" data-kind="shot">Shot</button><button class="primary" data-act="dpick" data-id="${x.id}" data-kind="chug">Chugg drikken</button></div></div>`);
+      } else if (x.to === me && (x.status === 'wait' || x.status === 'late')) {
+        out.push(`<div class="alert red"><b>${name(x.p)} ga deg: ${kindText(x.kind)}</b> <small>(${dareLabel(x)})</small>
+          ${x.status === 'wait'
+            ? `<div>Film og send i gruppen innen <b class="count" data-deadline="${x.deadline}">${mmss(x.deadline - now)}</b>, ellers dobbel straff.</div>`
+            : '<div><b>Tiden gikk ut. Straffen er doblet.</b> Send filmen likevel.</div>'}
+          <div class="row"><button class="primary" data-act="dsent" data-id="${x.id}">Filmet og sendt</button>
+            <label class="alk"><input type="checkbox" data-dalk="${x.id}" ${x.alk ? 'checked' : ''}> Alkoholfritt</label></div></div>`);
+      } else if (x.to === me && x.status === 'confirm') {
+        out.push(`<div class="alert info">Venter på at ${name(x.p)} godkjenner filmen din.</div>`);
+      } else if (x.p === me && x.status === 'confirm') {
+        out.push(`<div class="alert go"><b>${name(x.to)} sier filmen er sendt</b> <small>(${kindShort(x.kind)}, ${dareLabel(x)}${x.doubled ? ', doblet' : ''})</small>
+          <div class="row"><button class="primary" data-act="dok" data-id="${x.id}">Godkjent</button><button data-act="dbad" data-id="${x.id}">Ikke mottatt</button></div></div>`);
+      } else if (x.p === me && (x.status === 'wait' || x.status === 'late')) {
+        out.push(`<div class="alert info">Venter på ${name(x.to)}: ${kindShort(x.kind)} ${x.status === 'wait' ? `(<span class="count" data-deadline="${x.deadline}">${mmss(x.deadline - now)}</span>)` : '(doblet, tiden gikk ut)'}</div>`);
+      }
+    }
+    for (const r of G.ROUNDS) {
+      const pv = G.prizes(d, r);
+      if (!pv.revealed || !pv.items) continue;
+      for (const [k, it] of Object.entries(pv.items)) {
+        if (!it.pick || !it.pids.includes(me) || pv.picks[`${k}_${me}`]) continue;
+        const id = `p_${r}_${k}`;
+        out.push(`<div class="alert go"><b>Du vant ${esc(it.label)} (${esc(d.rounds[r].day.toLowerCase())})!</b><div>${esc(it.text)}</div>
+          ${targetSelect(id, G.targets(d, me, it.pick === 'any'), 'none', 'data-psel')}
+          <div class="row"><button class="primary" data-act="ppick" data-r="${r}" data-key="${k}">Velg</button></div></div>`);
+      }
+    }
+    return out.length ? `<div class="alerts">${out.join('')}</div>` : '';
+  }
+
+  const posted = new Set();
+  function ensureFun() {
+    if (!ui.me || !d.players[ui.me]) return;
+    const once = (key, fn) => { if (posted.has(key)) return; posted.add(key); setTimeout(fn, 0); };
+    for (const r of G.ROUNDS) {
+      if (G.prizes(d, r).revealed && !d.prizes?.[r]?.snap) once('snap_' + r + '_' + (d.prizes?.[r]?.closed || ''), () => {
+        const snap = G.prizeSnapshot(d, r);
+        Store.set(`prizes/${r}/snap`, snap);
+        post(`msys_prizes_${r}`, 'p1', `Runden er ferdig! Premiene for ${d.rounds[r].day.toLowerCase()} er avslørt. Se Leker.`, snap.t);
+      });
+    }
+    for (const x of G.dares(d)) {
+      if (x.status === 'late' && !d.chat?.[`mdare_${x.id}_late`]) once('late_' + x.id, () =>
+        post(`mdare_${x.id}_late`, x.p, `${raw(x.to)} rakk ikke fristen. Straffen fra ${raw(x.p)} er doblet.`, x.deadline));
+    }
+  }
+
+  function prizeCard() {
+    const r = ui.r, pv = G.prizes(d, r), day = esc(d.rounds[r].day.toLowerCase()), c = G.card(d, r);
+    if (!pv.revealed) {
+      const rows = [`Lengste drive (hull ${c.ld[0] || '–'})`, `Nærmest flagget (hull ${c.ctp[0] || '–'})`, 'Dagens beste (netto)', 'Færrest slag (brutto)'];
+      return `<section class="card"><h3>Premier ${day}</h3>
+        <p class="muted">Premiene avsløres med en gang runden er ferdig (${pv.done} av ${pv.total} har ført alle 18 hull).</p>
+        ${rows.map(t => `<div class="line"><span>${t}</span><b>🔒</b></div>`).join('')}
+        ${admin() ? `<button class="link" data-act="closeround" data-r="${r}">Avslutt runden nå og avslør premiene</button>` : ''}</section>`;
+    }
+    const rows = Object.entries(pv.items || {});
+    return `<section class="card"><h3>Premier ${day}</h3>
+      ${rows.length ? rows.map(([k, it]) => `<div class="line"><span>${esc(it.label)}<small>${who(it.pids)} · ${esc(it.detail)}</small></span>
+        <b>${esc(it.text)}${it.pick ? `<small>${it.pids.map(p => { const pk = pv.picks[`${k}_${p}`]; return pk ? `${name(p)} valgte ${name(pk.to)}` : `${name(p)} har ikke valgt ennå`; }).join(' · ')}</small>` : ''}</b></div>`).join('')
+        : '<p class="muted">Ingen vinnere registrert.</p>'}
+      ${admin() ? `<button class="link" data-act="redraw" data-r="${r}">Regn ut vinnerne på nytt</button>` : ''}</section>`;
+  }
+
+  function dareCard() {
+    const list = G.dares(d).filter(x => x.to).sort((a, b) => b.t - a.t);
+    const st = { wait: 'Venter', late: 'Doblet', confirm: 'Venter på godkjenning', done: 'Gjennomført' };
+    return `<section class="card"><h3>Utfordringer</h3>${list.length ? list.map(x => `<div class="line"><span>${name(x.p)} → ${name(x.to)}<small>${dareLabel(x)} · ${esc(d.rounds[x.r].day)} · ${kindShort(x.kind)}${x.alk ? ' (alkoholfritt)' : ''}</small></span>
+        <b>${st[x.status]}${x.doubled && x.status !== 'late' ? '<small>doblet</small>' : ''}</b></div>`).join('') : '<p class="muted">Ingen utfordringer ennå. Birdie eller bedre gir deg en.</p>'}</section>`;
+  }
+
   // ---------- Chat ----------
   const chatMsgs = () => Object.entries(d.chat || {}).map(([k, v]) => Object.assign({ k }, v))
     .filter(x => x.m && d.players[x.p]).sort((a, b) => (a.t - b.t) || (a.k < b.k ? -1 : 1));
@@ -273,6 +367,7 @@
       const head = dl !== day ? `<div class="chatday">${esc(dl)}</div>` : '';
       day = dl;
       const mine = x.p === ui.me, time = dt.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+      if (x.sys) return `${head}<div class="sysmsg">${esc(x.m)}<small>${time}${admin() ? ` <button class="x" data-act="chatdel" data-k="${esc(x.k)}">slett</button>` : ''}</small></div>`;
       return `${head}<div class="msg ${mine ? 'mine' : ''}">${mine ? '' : `<small class="who">${dot(x.p)}${name(x.p)}</small>`}
         <div class="bubble">${esc(x.m)}</div>
         <small class="time">${time}${mine || admin() ? ` <button class="x" data-act="chatdel" data-k="${esc(x.k)}">slett</button>` : ''}</small></div>`;
@@ -297,7 +392,7 @@
     const c = G.card(d, ui.r), sk = G.skins(d, ui.r);
     const list = [...c.ctp.map(h => [h, 'ctp', 'Nærmest flagget']), ...c.ld.map(h => [h, 'ld', 'Lengste drive'])].sort((a, b) => a[0] - b[0]);
     const skinRows = Object.entries(sk.won).sort((a, b) => b[1] - a[1]);
-    return `${pilsCard()}${roundTabs()}
+    return `${pilsCard()}${roundTabs()}${prizeCard()}
       <section class="card"><h3>Hullkonkurranser</h3><p class="muted">Ett hull med lengste drive og ett med nærmest flagget per runde.</p>${list.map(([h, type, label]) => {
         const v = d.comps[ui.r]?.[`h${h}_${type}`];
         return `<div class="line"><span>Hull ${h} · ${label}</span><b>${v ? `${name(v.pid)} · ${esc(v.d)} m` : '–'}</b></div>`;
@@ -309,6 +404,7 @@
         const s = G.snake(d, ui.r, g);
         return `<div class="line"><span>Flight ${i + 1}</span><b>${s ? `${name(s.p)} (hull ${s.h})` : 'Ledig'}</b></div>`;
       }).join('')}<p class="muted">Den som har slangen etter hull 18 spanderer.</p></section>
+      ${dareCard()}
       <section class="card rules"><h3>Regler</h3>
         <p><b>Joker:</b> ett hull per runde, velges før hullet føres. Poengene dobles.</p>
         <p><b>Green:</b> trykk «Truffet green» hvis ballen lå på green i regulering (par minus 2 slag). Brukes i statistikken.</p>
@@ -317,6 +413,8 @@
         <p><b>GolfBox:</b> alle spiller egen ball. Offisielt kort ligger under Dagen, uten joker.</p>
         <p><b>Handicap:</b> dag 1 spilles med oppgitt hcp (tomt = ingen slag). Dag 2 og 3 spilles på hcp regnet ut fra hva du slo på dag 1.</p>
         <p><b>Begge veier:</b> alle konkurrerer både med handicap (netto stableford) og på slag (brutto).</p>
+        <p><b>Premier:</b> premiene for lengste drive, nærmest flagget, dagens beste og færrest slag er skjult til alle har ført 18 hull. Da trekkes de og avsløres for alle.</p>
+        <p><b>Birdie-utfordring:</b> birdie eller bedre lar deg velge en på det andre laget som må ta en shot eller chugge drikken. Film og send i gruppen innen 10 minutter, ellers dobbel straff. Eagle gir to utfordringer. Maks 3 per person per dag.</p>
         <p><b>Pils:</b> den med flest slag på dag 1 spanderer pils på alle.</p>
         <p><b>Lag:</b> torsdag lagkamp, ${esc(d.cfg.teamA)} mot ${esc(d.cfg.teamB)}. Samlet netto poeng og samlet slag, ett lagpoeng hver.</p></section>`;
   }
@@ -435,6 +533,9 @@
         <label class="field">Hcp-andel i % ${input('cfg/allowance', d.cfg.allowance, 'inputmode="numeric"')}</label>
         <p class="muted">Hcp dag 1 tomt = ingen slag. Hcp 2–3 tomt = regnes ut fra dag 1 (0–36). Fyll inn bare for å overstyre.</p>
         <p class="muted">Fra dag 1: ${G.PIDS.map(p => { const v = G.derivedIndex(d, p); return `${name(p)} ${v === null ? 'venter' : String(v).replace('.', ',')}`; }).join(' · ')}</p></section>
+      <section class="card"><h3>Premiepott</h3>
+        <p class="muted">En premie per linje. Start med @ hvis vinneren velger en på det andre laget, @* hvis vinneren kan velge hvem som helst. Premiene trekkes tilfeldig når runden er ferdig.</p>
+        <textarea data-path="cfg/prizePool" rows="7" ${lock}>${esc(d.cfg.prizePool)}</textarea></section>
       ${G.ROUNDS.map(r => {
         const rd = d.rounds[r], c = G.card(d, r);
         const fl = g => [0, 1, 2, 3].map(i => `<select data-group="${r}/${g}" ${lock}>${G.PIDS.map(p => `<option value="${p}" ${G.group(d, r, g)[i] === p ? 'selected' : ''}>${name(p)}</option>`).join('')}</select>`).join('');
@@ -465,17 +566,18 @@
     // Skriver du en chatmelding, legges bare nye meldinger til uten å miste tastaturet.
     if (!force && a && a.id === 'chatinput') { refreshChat(); status(); return; }
     // Ikke tegn på nytt mens noen skriver i et felt.
-    if (!force && a && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) { status(); return; }
+    if (!force && a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) { status(); return; }
     d = G.build(Store.data);
     const y = window.scrollY;
     const logged = ui.me && d.players[ui.me];
     $('#title').textContent = d.cfg.name;
     $('#nav').hidden = !logged;
     $('#gear').hidden = !logged;
-    $('#main').innerHTML = logged ? views[ui.tab]() : viewLogin();
+    $('#main').innerHTML = logged ? alertsHtml() + views[ui.tab]() : viewLogin();
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
     badge();
     beerHeader();
+    ensureFun();
     status();
     window.scrollTo(0, ui.tab === 'chat' && logged ? document.body.scrollHeight : y);
   }
@@ -556,6 +658,46 @@
     beerundo: () => { removeBeer(ui.me); $('#toast').hidden = true; },
     beerplus: b => { if (b.dataset.p === ui.me || admin()) addBeer(b.dataset.p); },
     beerminus: b => { if (b.dataset.p === ui.me || admin()) removeBeer(b.dataset.p); },
+    dpick: b => {
+      const id = b.dataset.id, to = document.querySelector(`[data-dsel="${id}"]`)?.value;
+      const x = G.dares(d).find(y => y.id === id);
+      if (!x || !to || x.p !== ui.me || x.status !== 'pick') return false;
+      if (G.dareUsed(d, to, x.r) >= G.dareCap) { alert(`${raw(to)} har allerede fått ${G.dareCap} utfordringer i dag. Velg en annen.`); return false; }
+      const kind = b.dataset.kind, t = Date.now();
+      Store.set(`dares/${id}`, { to, kind, t, from: ui.me });
+      post(`mdare_${id}_pick`, ui.me, `${raw(ui.me)} (${dareLabel(x).toLowerCase()}): ${raw(to)} må ${kindText(kind)}. Film og send i gruppen innen ${G.dareMin} minutter, ellers dobbel straff!`, t);
+    },
+    dsent: b => {
+      const x = G.dares(d).find(y => y.id === b.dataset.id);
+      if (!x || x.to !== ui.me) return false;
+      Store.set(`dares/${x.id}/sent`, Date.now());
+    },
+    dok: b => {
+      const x = G.dares(d).find(y => y.id === b.dataset.id);
+      if (!x || x.p !== ui.me) return false;
+      const t = Date.now();
+      Store.set(`dares/${x.id}/ok`, t);
+      post(`mdare_${x.id}_ok`, ui.me, `${raw(ui.me)} godkjente filmen fra ${raw(x.to)}${x.doubled ? ' (doblet straff)' : ''}.`, t);
+    },
+    dbad: b => {
+      const x = G.dares(d).find(y => y.id === b.dataset.id);
+      if (!x || x.p !== ui.me) return false;
+      Store.set(`dares/${x.id}/sent`, null);
+      post(`mdare_${x.id}_bad_${Date.now()}`, ui.me, `${raw(ui.me)} har ikke mottatt filmen fra ${raw(x.to)} ennå.`);
+    },
+    ppick: b => {
+      const r = b.dataset.r, k = b.dataset.key, it = G.prizes(d, r).items?.[k];
+      const to = document.querySelector(`[data-psel="p_${r}_${k}"]`)?.value;
+      if (!it || !to || !it.pids.includes(ui.me)) return false;
+      const t = Date.now();
+      Store.set(`prizes/${r}/pick/${k}_${ui.me}`, { to, t });
+      post(`mprize_${r}_${k}_${ui.me}`, ui.me, `${raw(ui.me)} vant ${it.label.toLowerCase()} og valgte ${raw(to)}: ${it.text}`, t);
+    },
+    closeround: b => {
+      if (!confirm('Avslutte runden nå og avsløre premiene for alle?')) return false;
+      Store.set(`prizes/${b.dataset.r}/closed`, Date.now());
+    },
+    redraw: b => { [...posted].filter(k => k.startsWith('snap_' + b.dataset.r)).forEach(k => posted.delete(k)); Store.set(`prizes/${b.dataset.r}/snap`, null); },
     chatdel: b => {
       const m = chatMsgs().find(x => x.k === b.dataset.k);
       if (!m || (m.p !== ui.me && !admin())) return false;
@@ -591,6 +733,8 @@
 
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.dataset.dsel || el.dataset.psel) { ui.pickSel[el.dataset.dsel || el.dataset.psel] = el.value; return; }
+    if (el.dataset.dalk) { Store.set(`dares/${el.dataset.dalk}/alk`, el.checked ? true : null); return; }
     if (el.dataset.card) { ui.cardP = el.value; el.blur(); render(true); return; }
     if (!admin()) return;
     if (el.dataset.group) {
@@ -616,6 +760,15 @@
     el.blur();
     render(true);
   });
+
+  setInterval(() => {
+    let flip = false;
+    document.querySelectorAll('[data-deadline]').forEach(el => {
+      const ms = Number(el.dataset.deadline) - Date.now();
+      if (ms <= 0) flip = true; else el.textContent = mmss(ms);
+    });
+    if (flip) render();
+  }, 1000);
 
   Store.on(() => render());
   Store.start();
