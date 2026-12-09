@@ -129,6 +129,7 @@
         <div class="a"><span>${teamName('a')}</span><b>${half(team.a)}</b></div>
         <div class="b"><span>${teamName('b')}</span><b>${half(team.b)}</b></div></section>
       <p class="muted center">Slik det står akkurat nå: ${half(team.projA)} – ${half(team.projB)} (av ${team.possible})</p>
+      ${pilsLine()}
       ${beerCard()}
       <section class="card"><h3>Med handicap (netto stableford)</h3>
         <table><tr><th>#</th><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Sum</th><th>±</th></tr>
@@ -210,6 +211,47 @@
         ${items.length ? items.map(x => `<div class="feed">${x.html}<small>${x.sub} ${x.t ? new Date(x.t).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`).join('') : '<p class="muted">Ingenting ennå.</p>'}</section>`;
   }
 
+  // ---------- Pils ----------
+  const beerKey = p => Object.entries(d.beers?.[p] || {}).filter(([, v]) => v && v.t).sort((a, b) => b[1].t - a[1].t)[0]?.[0];
+  function addBeer(p) { Store.set(`beers/${p}/b${Date.now()}${Math.random().toString(36).slice(2, 5)}`, { t: Date.now() }); }
+  function removeBeer(p) { const k = beerKey(p); if (k) Store.set(`beers/${p}/${k}`, null); }
+
+  let toastTimer = null;
+  function toast(html) {
+    let el = $('#toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.innerHTML = html; el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
+  }
+
+  function beerHeader() {
+    const b = $('#beer');
+    if (!b) return;
+    b.hidden = !(ui.me && d.players[ui.me]);
+    if (!b.hidden) b.textContent = '🍺 ' + G.beers(d).per[ui.me].total;
+  }
+
+  function pilsLine() {
+    const b = G.beers(d);
+    const rows = G.PIDS.slice().sort((x, y) => b.per[y].total - b.per[x].total), top = b.per[rows[0]].total;
+    return `<p class="center pils">🍺 <b>${b.total}</b> pils totalt${top > 0 ? ` · Pilskongen ${who(rows.filter(p => b.per[p].total === top))} (${top})` : ''} · <a href="#" data-tab="games">se oversikt</a></p>`;
+  }
+
+  function pilsCard() {
+    const b = G.beers(d), rows = G.PIDS.slice().sort((x, y) => b.per[y].total - b.per[x].total);
+    const top = b.per[rows[0]].total;
+    const can = p => p === ui.me || admin();
+    return `<section class="card beers"><h3>Pilstelleren</h3>
+      <div class="bigtotal"><b>${b.total}</b><span>pils totalt</span></div>
+      <p class="center muted">${teamName('a')} ${b.team.a} · ${teamName('b')} ${b.team.b}${top > 0 ? ` · Pilskongen: <b>${who(rows.filter(p => b.per[p].total === top))}</b> (${top})` : ''}</p>
+      <table><tr><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Sum</th><th></th></tr>
+      ${rows.map(p => `<tr class="${p === ui.me ? 'me' : ''}"><td class="l">${dot(p)}${name(p)}</td>
+        ${['r1', 'r2', 'r3'].map(r => `<td>${b.per[p].days[r] || '·'}</td>`).join('')}<td><b>${b.per[p].total}</b></td>
+        <td class="bb">${can(p) ? `<button data-act="beerminus" data-p="${p}" aria-label="Fjern en pils">−</button><button data-act="beerplus" data-p="${p}" aria-label="Legg til en pils">+</button>` : ''}</td></tr>`).join('')}
+      </table><p class="muted">Trykk 🍺 øverst på skjermen for å telle din egen. Etter midnatt og frem til kl. 05 teller pilsen på dagen før.</p></section>`;
+  }
+
   // ---------- Chat ----------
   const chatMsgs = () => Object.entries(d.chat || {}).map(([k, v]) => Object.assign({ k }, v))
     .filter(x => x.m && d.players[x.p]).sort((a, b) => (a.t - b.t) || (a.k < b.k ? -1 : 1));
@@ -255,7 +297,7 @@
     const c = G.card(d, ui.r), sk = G.skins(d, ui.r);
     const list = [...c.ctp.map(h => [h, 'ctp', 'Nærmest flagget']), ...c.ld.map(h => [h, 'ld', 'Lengste drive'])].sort((a, b) => a[0] - b[0]);
     const skinRows = Object.entries(sk.won).sort((a, b) => b[1] - a[1]);
-    return `${roundTabs()}
+    return `${pilsCard()}${roundTabs()}
       <section class="card"><h3>Hullkonkurranser</h3><p class="muted">Ett hull med lengste drive og ett med nærmest flagget per runde.</p>${list.map(([h, type, label]) => {
         const v = d.comps[ui.r]?.[`h${h}_${type}`];
         return `<div class="line"><span>Hull ${h} · ${label}</span><b>${v ? `${name(v.pid)} · ${esc(v.d)} m` : '–'}</b></div>`;
@@ -433,6 +475,7 @@
     $('#main').innerHTML = logged ? views[ui.tab]() : viewLogin();
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
     badge();
+    beerHeader();
     status();
     window.scrollTo(0, ui.tab === 'chat' && logged ? document.body.scrollHeight : y);
   }
@@ -503,6 +546,16 @@
     showstart: () => { ui.show = { i: 0, open: false }; window.scrollTo(0, 0); },
     showclose: () => { ui.show = null; },
     shownext: () => { if (!ui.show.open) ui.show.open = true; else ui.show = { i: ui.show.i + 1, open: false }; },
+    beer: () => {
+      if (!ui.me) return false;
+      addBeer(ui.me);
+      d = G.build(Store.data);
+      const n = G.beers(d).per[ui.me].total;
+      toast(`🍺 Pils nr ${n} registrert <button data-act="beerundo">Angre</button>`);
+    },
+    beerundo: () => { removeBeer(ui.me); $('#toast').hidden = true; },
+    beerplus: b => { if (b.dataset.p === ui.me || admin()) addBeer(b.dataset.p); },
+    beerminus: b => { if (b.dataset.p === ui.me || admin()) removeBeer(b.dataset.p); },
     chatdel: b => {
       const m = chatMsgs().find(x => x.k === b.dataset.k);
       if (!m || (m.p !== ui.me && !admin())) return false;
@@ -519,7 +572,7 @@
 
   document.addEventListener('click', e => {
     const tab = e.target.closest('[data-tab]');
-    if (tab) { ui.tab = tab.dataset.tab; ui.compOpen = null; ui.show = null; render(true); window.scrollTo(0, 0); return; }
+    if (tab) { e.preventDefault(); ui.tab = tab.dataset.tab; ui.compOpen = null; ui.show = null; render(true); window.scrollTo(0, 0); return; }
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     if (actions[b.dataset.act](b) !== false) render(true);

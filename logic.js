@@ -28,7 +28,7 @@
 
   function build(raw) {
     const d = merge(DEFAULTS, { cfg: raw.cfg, players: raw.players, rounds: raw.rounds });
-    for (const k of ['scores', 'comps', 'jokers', 'pins', 'chat']) d[k] = raw[k] || {};
+    for (const k of ['scores', 'comps', 'jokers', 'pins', 'chat', 'beers']) d[k] = raw[k] || {};
     return d;
   }
 
@@ -260,7 +260,30 @@
     return best;
   }
 
+  // Pils: hver pils er en egen linje med tidspunkt. Natt før kl. 05 teller på dagen før.
+  const PARTY_SHIFT = 5 * 3600 * 1000;
+  function partyDay(t) {
+    const wd = new Date(t - PARTY_SHIFT).getDay();
+    return wd === 4 ? 'r1' : wd === 5 ? 'r2' : wd === 6 ? 'r3' : 'other';
+  }
+
+  function beers(d, now = Date.now()) {
+    const today = partyDay(now);
+    const per = {};
+    let total = 0;
+    const team = { a: 0, b: 0 };
+    for (const p of PIDS) {
+      const list = Object.values(d.beers?.[p] || {}).filter(x => x && x.t);
+      const days = { r1: 0, r2: 0, r3: 0, other: 0 };
+      list.forEach(x => { days[partyDay(x.t)]++; });
+      per[p] = { total: list.length, days, today: today === 'other' ? 0 : days[today] };
+      total += list.length;
+      team[d.players[p].team] += list.length;
+    }
+    return { total, per, team, today };
+  }
+
   window.Golf = { ROUNDS, PIDS, HOLES, build, card, playingHcp, strokes, score, done, points, jokerHole,
     roundStats, standings, group, groupOf, matches, teamScore, teamTotals, beer, skins, snake,
-    holeGross, grossLine, startIndex, derivedIndex, hcpIndex };
+    holeGross, grossLine, startIndex, derivedIndex, hcpIndex, beers };
 })();

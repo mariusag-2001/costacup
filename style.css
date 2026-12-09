@@ -141,3 +141,10 @@ tr.sum td{background:#eef2ee;font-weight:600}
 .chatform{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line);max-width:640px;margin:0 auto;z-index:4}
 .chatform input{flex:1;padding:12px;border:1px solid var(--line);border-radius:22px;font-size:16px;min-width:0}
 .chatform button{border-radius:22px;padding:0 18px}
+
+#beer{background:#ffffff26;border:0;color:#fff;border-radius:16px;padding:5px 11px;font-size:14px;font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));background:#14211a;color:#fff;border-radius:22px;padding:10px 16px;z-index:9;font-size:15px;box-shadow:0 4px 14px #0005;white-space:nowrap}
+#toast button{margin-left:10px;border:0;background:#ffffff2b;color:#fff;border-radius:12px;padding:4px 10px;font-size:14px}
+.bigtotal{text-align:center}.bigtotal b{display:block;font-size:46px;color:var(--gold);line-height:1.1}.bigtotal span{color:var(--muted);font-size:13px}
+.bb{white-space:nowrap}.bb button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:#fff;font-size:18px;margin-left:4px}
+.pils{margin:6px 0 10px;font-size:14px}.pils a{color:var(--green2)}
