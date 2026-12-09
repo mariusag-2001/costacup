@@ -86,6 +86,38 @@
       </div></section>`;
   }
 
+  // Hullkort: bilde (valgfritt, lastes opp av gruppa), lengder for begge tee og hva som er igjen etter drive.
+  function holeCard(c, h) {
+    const par = c.par[h - 1], img = d.holeimg?.[c.key]?.['h' + h];
+    const len = t => c.tees[t]?.len?.[h - 1];
+    const tees = ['yellow', 'white'].filter(t => len(t)).map(t => `<div class="${t}${c.tees[t] === c.tee ? ' mine' : ''}"><span>${c.tees[t].label}</span><b>${len(t)} m</b></div>`).join('');
+    const L = len(Object.keys(c.tees).find(t => c.tees[t] === c.tee)) || c.len[h - 1];
+    const left = par > 3 ? [200, 230, 260].filter(x => x < L - 40).map(x => `<span>${x} m ut: <b>${L - x} m igjen</b></span>`).join('') : '';
+    const tags = (c.ld.includes(h) ? '<span class="tag">Lengste drive</span>' : '') + (c.ctp.includes(h) ? '<span class="tag">Nærmest flagget</span>' : '');
+    const sl = G.group(d, ui.r, ui.g).filter(p => G.playingHcp(d, ui.r, p) > 0).map(p => ({ p, n: G.strokes(G.playingHcp(d, ui.r, p), c.si[h - 1]) })).filter(x => x.n > 0);
+    return `<section class="card holecard">
+      ${img ? `<img class="himg" src="${img}" alt="Hull ${h}">` : ''}
+      <div class="hrow"><div class="tees">${tees}</div><div class="hpar"><b>Par ${par}</b><small>Indeks ${c.si[h - 1]}</small></div></div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}
+      ${left ? `<div class="left">${left}</div>` : ''}
+      ${sl.length ? `<div class="hstr">Slag på hullet: ${sl.map(x => `${name(x.p)} ${x.n}`).join(' · ')}</div>` : ''}
+      <div class="hbtn"><label class="link">${img ? 'Bytt bilde' : 'Legg til bilde av hullet'}<input type="file" accept="image/*" data-himg="${c.key}|${h}" hidden></label>${img ? `<button class="link" data-act="himgdel" data-key="${c.key}" data-h="${h}">Fjern</button>` : ''}</div></section>`;
+  }
+
+  function resizeImage(file, max = 900) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', 0.62));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); fail(); };
+      im.src = url;
+    });
+  }
+
   function viewPlay() {
     if (!ui.g) ui.g = G.groupOf(d, ui.r, ui.me);
     if (!ui.holeSet) { ui.hole = firstOpenHole(); ui.holeSet = true; }
@@ -102,6 +134,7 @@
         const all = G.group(d, ui.r, ui.g).every(p => G.done(G.score(d, ui.r, p, n)));
         return `<button class="${n === h ? 'on' : ''} ${all ? 'done' : ''}" data-act="goto" data-v="${n}">${n}</button>`;
       }).join('')}</div>
+      ${holeCard(c, h)}
       ${comps.join('')}
       ${G.group(d, ui.r, ui.g).map(p => playerCard(p, h, c)).join('')}
       ${snake ? `<p class="snake">Slangen eies av <b>${name(snake.p)}</b> (hull ${snake.h})</p>` : ''}
@@ -698,6 +731,7 @@
       Store.set(`prizes/${b.dataset.r}/closed`, Date.now());
     },
     redraw: b => { [...posted].filter(k => k.startsWith('snap_' + b.dataset.r)).forEach(k => posted.delete(k)); Store.set(`prizes/${b.dataset.r}/snap`, null); },
+    himgdel: b => { if (!confirm('Fjerne bildet av dette hullet for alle?')) return false; Store.set(`holeimg/${b.dataset.key}/h${b.dataset.h}`, null); },
     chatdel: b => {
       const m = chatMsgs().find(x => x.k === b.dataset.k);
       if (!m || (m.p !== ui.me && !admin())) return false;
@@ -734,6 +768,12 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.dataset.dsel || el.dataset.psel) { ui.pickSel[el.dataset.dsel || el.dataset.psel] = el.value; return; }
+    if (el.dataset.himg) {
+      const [key, h] = el.dataset.himg.split('|'), f = el.files && el.files[0];
+      if (!f) return;
+      resizeImage(f).then(url => Store.set(`holeimg/${key}/h${h}`, url), () => alert('Kunne ikke lese bildet.'));
+      el.value = ''; return;
+    }
     if (el.dataset.dalk) { Store.set(`dares/${el.dataset.dalk}/alk`, el.checked ? true : null); return; }
     if (el.dataset.card) { ui.cardP = el.value; el.blur(); render(true); return; }
     if (!admin()) return;
