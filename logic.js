@@ -28,7 +28,7 @@
 
   function build(raw) {
     const d = merge(DEFAULTS, { cfg: raw.cfg, players: raw.players, rounds: raw.rounds });
-    for (const k of ['scores', 'comps', 'jokers', 'pins']) d[k] = raw[k] || {};
+    for (const k of ['scores', 'comps', 'jokers', 'pins', 'chat']) d[k] = raw[k] || {};
     return d;
   }
 
@@ -120,12 +120,12 @@
   function roundStats(d, r, p) {
     const c = card(d, r), ph = playingHcp(d, r, p);
     const t = { thru: 0, pts: 0, gross: 0, par: 0, ph, birdies: 0, eagles: 0, pars: 0, putts: 0, puttHoles: 0,
-      fw: 0, fwHoles: 0, gir: 0, girHoles: 0, three: 0, pen: 0, front: 0, back: 0, pickups: 0 };
+      fw: 0, fwHoles: 0, gir: 0, girHoles: 0, three: 0, front: 0, back: 0, pickups: 0 };
     for (const h of HOLES) {
       const s = score(d, r, p, h);
       if (!done(s)) continue;
       const pts = points(d, r, p, h, c, ph), par = c.par[h - 1];
-      t.thru++; t.pts += pts; t.pen += s.pen || 0;
+      t.thru++; t.pts += pts;
       if (h <= 9) t.front += pts; else t.back += pts;
       if (s.x) { t.pickups++; continue; }
       t.gross += s.g; t.par += par;

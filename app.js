@@ -3,6 +3,7 @@
   const $ = s => document.querySelector(s);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ME = 'golf:me:' + window.GOLF_CONFIG.trip;
+  const SEEN = 'golf:chatseen:' + window.GOLF_CONFIG.trip;
 
   let d = G.build(Store.data);
   const ui = {
@@ -80,7 +81,6 @@
       <div class="row"><label>Green</label>${chip('gir', 1, 'Truffet green', s.gir === 1)}${chip('gir', 0, 'Bom', s.gir === 0)}</div>
       <div class="row"><label>Annet</label>
         ${G.done(s) ? `<button class="chip" data-act="clear" data-p="${p}">Fjern score</button>` : ''}
-        ${chip('pen', 1, `Straffeslag ${s.pen || 0}`, s.pen > 0)}${s.pen ? chip('pen', -1, '−', false) : ''}
         ${chip('pickup', 1, 'Plukket opp', s.x)}
         ${canJoker || jokerHere ? `<button class="chip joker ${jokerHere ? 'on' : ''}" data-act="joker" data-p="${p}">${jokerHere ? 'Joker (fjern)' : 'Joker'}</button>` : ''}
       </div></section>`;
@@ -210,6 +210,46 @@
         ${items.length ? items.map(x => `<div class="feed">${x.html}<small>${x.sub} ${x.t ? new Date(x.t).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>`).join('') : '<p class="muted">Ingenting ennå.</p>'}</section>`;
   }
 
+  // ---------- Chat ----------
+  const chatMsgs = () => Object.entries(d.chat || {}).map(([k, v]) => Object.assign({ k }, v))
+    .filter(x => x.m && d.players[x.p]).sort((a, b) => (a.t - b.t) || (a.k < b.k ? -1 : 1));
+  const unread = () => { const seen = Number(localStorage.getItem(SEEN) || 0); return chatMsgs().filter(x => x.t > seen && x.p !== ui.me).length; };
+  const markSeen = () => { const last = chatMsgs().reduce((m, x) => Math.max(m, x.t || 0), 0); if (last) localStorage.setItem(SEEN, last); };
+  function badge() {
+    const b = document.querySelector('#nav [data-tab="chat"]');
+    if (!b) return;
+    const n = ui.tab === 'chat' ? 0 : unread();
+    b.innerHTML = 'Chat' + (n ? `<i class="badge">${n > 9 ? '9+' : n}</i>` : '');
+  }
+
+  function chatList() {
+    const msgs = chatMsgs().slice(-150);
+    if (!msgs.length) return '<p class="muted center">Ingen meldinger ennå. Skriv noe til gruppa.</p>';
+    let day = '';
+    return msgs.map(x => {
+      const dt = new Date(x.t), dl = dt.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'short' });
+      const head = dl !== day ? `<div class="chatday">${esc(dl)}</div>` : '';
+      day = dl;
+      const mine = x.p === ui.me, time = dt.toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' });
+      return `${head}<div class="msg ${mine ? 'mine' : ''}">${mine ? '' : `<small class="who">${dot(x.p)}${name(x.p)}</small>`}
+        <div class="bubble">${esc(x.m)}</div>
+        <small class="time">${time}${mine || admin() ? ` <button class="x" data-act="chatdel" data-k="${esc(x.k)}">slett</button>` : ''}</small></div>`;
+    }).join('');
+  }
+
+  function refreshChat() {
+    d = G.build(Store.data);
+    const el = $('#chatlist');
+    if (el) { el.innerHTML = chatList(); window.scrollTo(0, document.body.scrollHeight); markSeen(); }
+    badge();
+  }
+
+  function viewChat() {
+    markSeen();
+    return `<section class="chat"><div id="chatlist" class="chatlist">${chatList()}</div>
+      <form id="chatform" class="chatform"><input id="chatinput" maxlength="280" autocomplete="off" placeholder="Skriv en melding …"><button class="primary" type="submit">Send</button></form></section>`;
+  }
+
   // ---------- Leker ----------
   function viewGames() {
     const c = G.card(d, ui.r), sk = G.skins(d, ui.r);
@@ -230,9 +270,8 @@
       <section class="card rules"><h3>Regler</h3>
         <p><b>Joker:</b> ett hull per runde, velges før hullet føres. Poengene dobles.</p>
         <p><b>Green:</b> trykk «Truffet green» hvis ballen lå på green i regulering (par minus 2 slag). Brukes i statistikken.</p>
-        <p><b>Straffeslag:</b> trykk + for hvert straffeslag (vann, ut av banen, ubrukelig ball). Tallet er bare statistikk (Vannbæreren). Slagene må du selv ha med i antall slag på hullet.</p>
         <p><b>Skins:</b> laveste netto alene vinner. Likt: potten ruller videre.</p>
-        <p><b>Flightkampen:</b> flight mot flight i seks øvelser hver dag.</p>
+        <p><b>Flightkampen:</b> flight mot flight i fem øvelser hver dag.</p>
         <p><b>GolfBox:</b> alle spiller egen ball. Offisielt kort ligger under Dagen, uten joker.</p>
         <p><b>Handicap:</b> dag 1 spilles med oppgitt hcp (tomt = ingen slag). Dag 2 og 3 spilles på hcp regnet ut fra hva du slo på dag 1.</p>
         <p><b>Begge veier:</b> alle konkurrerer både med handicap (netto stableford) og på slag (brutto).</p>
@@ -248,7 +287,7 @@
       const skins = G.ROUNDS.reduce((a, r) => a + (G.skins(d, r).won[p] || 0), 0);
       const comeback = Math.max(...per.map(t => t.thru === 18 ? t.back - t.front : -99));
       return { p, skins, comeback, best: Math.max(...per.map(t => t.thru === 18 ? t.pts : 0)),
-        birdies: sum('birdies') + sum('eagles'), pars: sum('pars'), three: sum('three'), pen: sum('pen'), thru: sum('thru'),
+        birdies: sum('birdies') + sum('eagles'), pars: sum('pars'), three: sum('three'), thru: sum('thru'),
         putts: sum('puttHoles') ? (sum('putts') / sum('puttHoles') * 18).toFixed(1).replace('.', ',') : '·',
         fw: sum('fwHoles') ? Math.round(sum('fw') / sum('fwHoles') * 100) + ' %' : '·',
         gir: sum('girHoles') ? Math.round(sum('gir') / sum('girHoles') * 100) + ' %' : '·' };
@@ -261,10 +300,10 @@
     return `<section class="awards">
         ${award('Birdiekongen', 'birdies', v => v + ' birdier')}${award('Beste runde', 'best', v => v + ' poeng')}
         ${award('Comebacket', 'comeback', v => '+' + v + ' på siste ni')}${award('Skins-kongen', 'skins', v => v + ' skins')}
-        ${award('Treputteren', 'three', v => v + ' stk')}${award('Vannbæreren', 'pen', v => v + ' straffeslag')}</section>
+        ${award('Treputteren', 'three', v => v + ' stk')}</section>
       <section class="card"><h3>Statistikk hele turen</h3><div class="scroll"><table>
-        <tr><th class="l">Spiller</th><th>Hull</th><th>Birdie</th><th>Par</th><th>Putt/18</th><th>Fairway</th><th>GIR</th><th>3-putt</th><th>Straffe</th></tr>
-        ${rows.map(x => `<tr><td class="l">${dot(x.p)}${name(x.p)}</td><td>${x.thru}</td><td>${x.birdies}</td><td>${x.pars}</td><td>${x.putts}</td><td>${x.fw}</td><td>${x.gir}</td><td>${x.three}</td><td>${x.pen}</td></tr>`).join('')}
+        <tr><th class="l">Spiller</th><th>Hull</th><th>Birdie</th><th>Par</th><th>Putt/18</th><th>Fairway</th><th>GIR</th><th>3-putt</th></tr>
+        ${rows.map(x => `<tr><td class="l">${dot(x.p)}${name(x.p)}</td><td>${x.thru}</td><td>${x.birdies}</td><td>${x.pars}</td><td>${x.putts}</td><td>${x.fw}</td><td>${x.gir}</td><td>${x.three}</td></tr>`).join('')}
         </table></div></section>`;
   }
 
@@ -372,15 +411,17 @@
           <p class="muted">Spillehandicap: ${G.PIDS.map(p => `${name(p)} ${G.playingHcp(d, r, p)}`).join(' · ')}</p>
           ${admin() ? `<button class="link" data-act="wipe" data-r="${r}">Slett alle scorer ${esc(rd.day.toLowerCase())}</button>` : ''}</section>`;
       }).join('')}
-      <section class="card">${admin() ? `<p class="muted">Glemt PIN? Nullstill for den det gjelder:</p>${G.PIDS.filter(p => d.pins[p]).map(p => `<button class="link" data-act="resetpin" data-p="${p}">${name(p)}</button>`).join(' ')}<br><button class="link" data-act="resetpins">Nullstill alle PIN-koder</button>` : ''}
+      <section class="card">${admin() ? '<button class="link" data-act="chatclear">Tøm chatten</button><br>' : ''}${admin() ? `<p class="muted">Glemt PIN? Nullstill for den det gjelder:</p>${G.PIDS.filter(p => d.pins[p]).map(p => `<button class="link" data-act="resetpin" data-p="${p}">${name(p)}</button>`).join(' ')}<br><button class="link" data-act="resetpins">Nullstill alle PIN-koder</button>` : ''}
         <button class="link" data-act="logout">Logg ut</button></section>`;
   }
 
   // ---------- Tegn skjermen ----------
-  const views = { play: viewPlay, board: viewBoard, live: viewLive, games: viewGames, day: viewDay, setup: viewSetup };
+  const views = { play: viewPlay, board: viewBoard, live: viewLive, games: viewGames, day: viewDay, chat: viewChat, setup: viewSetup };
 
   function render(force) {
     const a = document.activeElement;
+    // Skriver du en chatmelding, legges bare nye meldinger til uten å miste tastaturet.
+    if (!force && a && a.id === 'chatinput') { refreshChat(); status(); return; }
     // Ikke tegn på nytt mens noen skriver i et felt.
     if (!force && a && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) { status(); return; }
     d = G.build(Store.data);
@@ -391,8 +432,9 @@
     $('#gear').hidden = !logged;
     $('#main').innerHTML = logged ? views[ui.tab]() : viewLogin();
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
+    badge();
     status();
-    window.scrollTo(0, y);
+    window.scrollTo(0, ui.tab === 'chat' && logged ? document.body.scrollHeight : y);
   }
 
   function status() {
@@ -440,7 +482,6 @@
     putts: b => saveScore(b.dataset.p, s => ({ p: s.p === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     gir: b => saveScore(b.dataset.p, s => ({ gir: s.gir === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     fw: b => saveScore(b.dataset.p, s => ({ fw: s.fw === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
-    pen: b => saveScore(b.dataset.p, s => ({ pen: Math.max(0, (s.pen || 0) + Number(b.dataset.v)) })),
     pickup: b => saveScore(b.dataset.p, s => ({ x: !s.x, g: 0 })),
     joker: b => {
       const p = b.dataset.p, on = G.jokerHole(d, ui.r, p) === ui.hole;
@@ -462,6 +503,13 @@
     showstart: () => { ui.show = { i: 0, open: false }; window.scrollTo(0, 0); },
     showclose: () => { ui.show = null; },
     shownext: () => { if (!ui.show.open) ui.show.open = true; else ui.show = { i: ui.show.i + 1, open: false }; },
+    chatdel: b => {
+      const m = chatMsgs().find(x => x.k === b.dataset.k);
+      if (!m || (m.p !== ui.me && !admin())) return false;
+      if (!confirm('Slette meldingen?')) return false;
+      Store.set(`chat/${b.dataset.k}`, null);
+    },
+    chatclear: () => { if (!confirm('Tømme hele chatten for alle?')) return false; Store.set('chat', null); },
     resetpin: b => {
       if (!confirm(`Nullstille PIN-koden til ${d.players[b.dataset.p].name}? Vedkommende velger ny kode ved neste innlogging.`)) return false;
       Store.set(`pins/${b.dataset.p}`, null);
@@ -475,6 +523,17 @@
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     if (actions[b.dataset.act](b) !== false) render(true);
+  });
+
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'chatform') return;
+    e.preventDefault();
+    const inp = $('#chatinput'), m = inp.value.trim().slice(0, 280);
+    if (!m || !ui.me) return;
+    const t = Date.now();
+    Store.set(`chat/m${t}_${ui.me}${Math.random().toString(36).slice(2, 5)}`, { p: ui.me, m, t });
+    inp.value = '';
+    refreshChat();
   });
 
   document.addEventListener('change', e => {

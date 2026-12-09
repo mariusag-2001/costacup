@@ -126,3 +126,18 @@ tr.sum td{background:#eef2ee;font-weight:600}
 
 .sh{margin-left:8px;color:var(--muted);font-size:11px;font-weight:400}
 .beer{border-left:4px solid var(--gold)}
+
+#nav button{position:relative;padding-left:0;padding-right:0}
+.badge{position:absolute;top:6px;right:6px;min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center;padding:0 4px}
+.chatlist{display:flex;flex-direction:column;gap:6px;padding-bottom:70px}
+.chatday{text-align:center;color:var(--muted);font-size:12px;margin:10px 0 2px;text-transform:capitalize}
+.msg{max-width:82%;align-self:flex-start}
+.msg.mine{align-self:flex-end;text-align:right}
+.msg .who{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.bubble{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 12px;text-align:left;word-break:break-word;white-space:pre-wrap}
+.msg.mine .bubble{background:var(--green2);border-color:var(--green2);color:#fff}
+.msg .time{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.msg .x{border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;padding:0 0 0 6px}
+.chatform{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px 10px;background:var(--bg);border-top:1px solid var(--line);max-width:640px;margin:0 auto;z-index:4}
+.chatform input{flex:1;padding:12px;border:1px solid var(--line);border-radius:22px;font-size:16px;min-width:0}
+.chatform button{border-radius:22px;padding:0 18px}

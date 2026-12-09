@@ -91,7 +91,6 @@
     add('Dagens jumbo', 'Færrest poeng', rows, 'total', 'low', v => v + ' poeng');
     add('Smellen', 'Verste enkelthull', rows.map(x => ({ p: x.p, v: x.blow && x.blow.over > 0 ? x.blow.over : null })), 'v', 'high', v => '+' + v + ' over par');
     add('Treputteren', 'Flest treputter', rows.map(x => ({ p: x.p, v: x.t.three })), 'v', 'high', v => v + ' stk', true);
-    add('Vannbæreren', 'Flest straffeslag', rows.map(x => ({ p: x.p, v: x.t.pen })), 'v', 'high', v => v + ' stk', true);
     add('Skogvokteren', 'Færrest fairwaytreff', rows, 'fw', 'low', v => Math.round(v) + ' %');
     add('Plukkeren', 'Flest hull plukket opp', rows.map(x => ({ p: x.p, v: x.t.pickups })), 'v', 'high', v => v + ' hull', true);
     if (r === G.ROUNDS[0]) {
@@ -109,11 +108,10 @@
     const a = G.group(d, r, 'g1'), b = G.group(d, r, 'g2'), all = a.concat(b);
     const holes = G.HOLES.filter(h => all.every(p => G.done(G.score(d, r, p, h))));
     const stat = ps => {
-      const t = { pts: 0, birdies: 0, pars: 0, putts: 0, puttN: 0, fw: 0, fwN: 0, pen: 0 };
+      const t = { pts: 0, birdies: 0, pars: 0, putts: 0, puttN: 0, fw: 0, fwN: 0 };
       for (const p of ps) for (const h of holes) {
         const s = G.score(d, r, p, h), par = c.par[h - 1];
         t.pts += G.points(d, r, p, h, c, undefined, true);
-        t.pen += s.pen || 0;
         if (s.x) continue;
         if (s.g < par) t.birdies++; else if (s.g === par) t.pars++;
         if (s.p != null) { t.putts += s.p; t.puttN++; }
@@ -133,7 +131,6 @@
       line('Par', x.pars, y.pars);
       line('Putter per hull', x.puttN ? x.putts / x.puttN : null, y.puttN ? y.putts / y.puttN : null, true, n => nb(n, 2));
       line('Fairwaytreff', x.fwN ? x.fw / x.fwN * 100 : null, y.fwN ? y.fw / y.fwN * 100 : null, false, n => Math.round(n) + ' %');
-      line('Straffeslag', x.pen, y.pen, true);
     }
     const score = side => sum(lines.map(l => l.win === side ? 1 : l.win === 0 ? 0.5 : 0));
     return { a, b, holes: holes.length, lines, scoreA: score(1), scoreB: score(2) };
