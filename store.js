@@ -7,6 +7,12 @@
   const url = dbUrl ? `${dbUrl}/${cfg.trip}.json` : '';
   const KEY = 'golf:' + cfg.trip + (testDb ? ':test' : '');
 
+  // Engangs nullstilling av lokalt lagrede data når reset-merket i config.js er endret.
+  if (cfg.reset && localStorage.getItem('golf:reset:' + cfg.trip) !== cfg.reset) {
+    Object.keys(localStorage).filter(k => k.startsWith('golf:' + cfg.trip) || k === 'golf:me:' + cfg.trip).forEach(k => localStorage.removeItem(k));
+    localStorage.setItem('golf:reset:' + cfg.trip, cfg.reset);
+  }
+
   const load = k => { try { return JSON.parse(localStorage.getItem(KEY + k)) || {}; } catch { return {}; } };
   let data = load(':data');
   let pending = load(':pending');

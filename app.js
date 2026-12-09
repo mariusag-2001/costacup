@@ -78,9 +78,10 @@
       <div class="row"><label>Putter</label>${[0, 1, 2, 3, 4].map(v => chip('putts', v, v === 4 ? '4+' : v, s.p === v)).join('')}</div>
       ${par > 3 ? `<div class="row"><label>Fairway</label>${chip('fw', 1, 'Truffet', s.fw === 1)}${chip('fw', 0, 'Bom', s.fw === 0)}</div>` : ''}
       <div class="row"><label>Annet</label>
+        ${G.done(s) ? `<button class="chip" data-act="clear" data-p="${p}">Fjern score</button>` : ''}
         ${chip('pen', 1, `Straffe ${s.pen || 0}`, s.pen > 0)}${s.pen ? chip('pen', -1, '−', false) : ''}
         ${chip('pickup', 1, 'Plukket opp', s.x)}
-        ${canJoker || jokerHere ? `<button class="chip joker ${jokerHere ? 'on' : ''}" data-act="joker" data-p="${p}" ${canJoker ? '' : 'disabled'}>Joker</button>` : ''}
+        ${canJoker || jokerHere ? `<button class="chip joker ${jokerHere ? 'on' : ''}" data-act="joker" data-p="${p}">${jokerHere ? 'Joker (fjern)' : 'Joker'}</button>` : ''}
       </div></section>`;
   }
 
@@ -368,7 +369,7 @@
           <p class="muted">Spillehandicap: ${G.PIDS.map(p => `${name(p)} ${G.playingHcp(d, r, p)}`).join(' · ')}</p>
           ${admin() ? `<button class="link" data-act="wipe" data-r="${r}">Slett alle scorer ${esc(rd.day.toLowerCase())}</button>` : ''}</section>`;
       }).join('')}
-      <section class="card">${admin() ? '<button class="link" data-act="resetpins">Nullstill alle PIN-koder</button>' : ''}
+      <section class="card">${admin() ? `<p class="muted">Glemt PIN? Nullstill for den det gjelder:</p>${G.PIDS.filter(p => d.pins[p]).map(p => `<button class="link" data-act="resetpin" data-p="${p}">${name(p)}</button>`).join(' ')}<br><button class="link" data-act="resetpins">Nullstill alle PIN-koder</button>` : ''}
         <button class="link" data-act="logout">Logg ut</button></section>`;
   }
 
@@ -429,6 +430,10 @@
       return { x: false, g: s.g ? Math.min(15, Math.max(1, s.g + Number(b.dataset.v))) : par + (Number(b.dataset.v) < 0 ? -1 : 1) };
     }),
     par: b => saveScore(b.dataset.p, () => ({ x: false, g: G.card(d, ui.r).par[ui.hole - 1] })),
+    clear: b => {
+      if (!confirm(`Fjerne scoren til ${d.players[b.dataset.p].name} på hull ${ui.hole}?`)) return false;
+      Store.set(`scores/${ui.r}/${b.dataset.p}/h${ui.hole}`, null);
+    },
     putts: b => saveScore(b.dataset.p, s => ({ p: s.p === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     fw: b => saveScore(b.dataset.p, s => ({ fw: s.fw === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     pen: b => saveScore(b.dataset.p, s => ({ pen: Math.max(0, (s.pen || 0) + Number(b.dataset.v)) })),
@@ -453,6 +458,10 @@
     showstart: () => { ui.show = { i: 0, open: false }; window.scrollTo(0, 0); },
     showclose: () => { ui.show = null; },
     shownext: () => { if (!ui.show.open) ui.show.open = true; else ui.show = { i: ui.show.i + 1, open: false }; },
+    resetpin: b => {
+      if (!confirm(`Nullstille PIN-koden til ${d.players[b.dataset.p].name}? Vedkommende velger ny kode ved neste innlogging.`)) return false;
+      Store.set(`pins/${b.dataset.p}`, null);
+    },
     resetpins: () => { if (!confirm('Nullstille alle PIN-koder?')) return false; Store.set('pins', null); }
   };
 
