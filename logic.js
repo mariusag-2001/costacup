@@ -132,11 +132,10 @@
       if (s.g <= par - 2 || s.g === 1) t.eagles++;
       else if (s.g === par - 1) t.birdies++;
       else if (s.g === par) t.pars++;
-      if (s.p != null) {
-        t.putts += s.p; t.puttHoles++; t.girHoles++;
-        if (s.g - s.p <= par - 2) t.gir++;
-        if (s.p >= 3) t.three++;
-      }
+      if (s.p != null) { t.putts += s.p; t.puttHoles++; if (s.p >= 3) t.three++; }
+      // Green i regulering: knappen «Green» hvis trykket, ellers regnet ut fra putter.
+      const hit = s.gir != null ? !!s.gir : s.p != null ? s.g - s.p <= par - 2 : null;
+      if (hit !== null) { t.girHoles++; if (hit) t.gir++; }
       if (par > 3 && s.fw != null) { t.fwHoles++; if (s.fw) t.fw++; }
     }
     return t;

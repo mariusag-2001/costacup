@@ -77,9 +77,10 @@
       ${!G.done(s) ? `<button class="chip wide" data-act="par" data-p="${p}">Par (${par})</button>` : ''}
       <div class="row"><label>Putter</label>${[0, 1, 2, 3, 4].map(v => chip('putts', v, v === 4 ? '4+' : v, s.p === v)).join('')}</div>
       ${par > 3 ? `<div class="row"><label>Fairway</label>${chip('fw', 1, 'Truffet', s.fw === 1)}${chip('fw', 0, 'Bom', s.fw === 0)}</div>` : ''}
+      <div class="row"><label>Green</label>${chip('gir', 1, 'Truffet green', s.gir === 1)}${chip('gir', 0, 'Bom', s.gir === 0)}</div>
       <div class="row"><label>Annet</label>
         ${G.done(s) ? `<button class="chip" data-act="clear" data-p="${p}">Fjern score</button>` : ''}
-        ${chip('pen', 1, `Straffe ${s.pen || 0}`, s.pen > 0)}${s.pen ? chip('pen', -1, '−', false) : ''}
+        ${chip('pen', 1, `Straffeslag ${s.pen || 0}`, s.pen > 0)}${s.pen ? chip('pen', -1, '−', false) : ''}
         ${chip('pickup', 1, 'Plukket opp', s.x)}
         ${canJoker || jokerHere ? `<button class="chip joker ${jokerHere ? 'on' : ''}" data-act="joker" data-p="${p}">${jokerHere ? 'Joker (fjern)' : 'Joker'}</button>` : ''}
       </div></section>`;
@@ -228,6 +229,8 @@
       }).join('')}<p class="muted">Den som har slangen etter hull 18 spanderer.</p></section>
       <section class="card rules"><h3>Regler</h3>
         <p><b>Joker:</b> ett hull per runde, velges før hullet føres. Poengene dobles.</p>
+        <p><b>Green:</b> trykk «Truffet green» hvis ballen lå på green i regulering (par minus 2 slag). Brukes i statistikken.</p>
+        <p><b>Straffeslag:</b> trykk + for hvert straffeslag (vann, ut av banen, ubrukelig ball). Tallet er bare statistikk (Vannbæreren). Slagene må du selv ha med i antall slag på hullet.</p>
         <p><b>Skins:</b> laveste netto alene vinner. Likt: potten ruller videre.</p>
         <p><b>Flightkampen:</b> flight mot flight i seks øvelser hver dag.</p>
         <p><b>GolfBox:</b> alle spiller egen ball. Offisielt kort ligger under Dagen, uten joker.</p>
@@ -435,6 +438,7 @@
       Store.set(`scores/${ui.r}/${b.dataset.p}/h${ui.hole}`, null);
     },
     putts: b => saveScore(b.dataset.p, s => ({ p: s.p === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
+    gir: b => saveScore(b.dataset.p, s => ({ gir: s.gir === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     fw: b => saveScore(b.dataset.p, s => ({ fw: s.fw === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     pen: b => saveScore(b.dataset.p, s => ({ pen: Math.max(0, (s.pen || 0) + Number(b.dataset.v)) })),
     pickup: b => saveScore(b.dataset.p, s => ({ x: !s.x, g: 0 })),
