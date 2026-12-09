@@ -54,7 +54,7 @@
     // Maks ett hull per runde på lengste drive og ett på nærmest flagget.
     const ld = (rd.ld ? nums(rd.ld) : (c.ld || [par5[0]])).filter(Boolean).slice(0, 1);
     const ctp = (rd.ctp ? nums(rd.ctp) : (c.ctp || [par3[0]])).filter(Boolean).slice(0, 1);
-    return { key: rd.course, tees: c.tees, name: c.name, note: c.note, tee, par, si, parTotal, len: tee.len, par3, ld, ctp };
+    return { key: rd.course, img: c.img || null, map: c.map || '', tees: c.tees, name: c.name, note: c.note, tee, par, si, parTotal, len: tee.len, par3, ld, ctp };
   }
 
   // Slag på ett hull. Plukket opp teller som netto dobbeltbogey (par + 2 + handicapslag).

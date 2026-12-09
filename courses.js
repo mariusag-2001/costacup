@@ -4,6 +4,13 @@
   const split = s => s.split(',').map(Number);
   const yd = s => split(s).map(v => Math.round(v * 0.9144));
 
+  // Hullbilder (med avstander) fra klubbenes egne nettsider. Lenkes direkte, ingenting kopieres.
+  const LU = 'https://laurogolf.com/wp-content/uploads/', LT = 'rrfj3yffudxcb88s3w05pbn1tkvbtam888rw9usykg';
+  const th = n => `${LU}elementor/thumbs/hoyo-${n}-${LT}.jpg`, fu = f => `${LU}2026/07/${f}.jpg`;
+  const LAURO_IMG = { A: [fu('hoyo1'), fu('hoyo-2'), th(3), fu('hoyo-4'), th(5), th(6), fu('hoyo-7'), th(8), th(9)],
+    B: [fu('hoyo-10'), fu('hoyo-11'), fu('hoyo-12'), fu('hoyo-13'), th(14), th(15), fu('hoyo-16'), th(17), fu('hoyo-18')] };
+  const CALANOVA_IMG = Array.from({ length: 18 }, (_, i) => `https://www.calanovagolf.es/web/img/hoyos/hoyo-${i + 1}.jpg`);
+
   // Lauro har tre nihullssløyfer (A, B, C). Indeksen avhenger av kombinasjonen.
   const nine = {
     A: { par: split('4,3,4,3,5,4,5,4,4'), white: split('303,132,335,152,512,398,559,307,322'), yellow: split('303,125,303,152,463,398,505,307,322') },
@@ -14,6 +21,7 @@
     return {
       name, note: 'Gul = Gold-teen (CR 71,1 / slope 133 på 1+2), hvit = White (73,0 / 132). Sjekk at klubben starter dere på riktig sløyfekombinasjon.', ld, ctp,
       par: nine[a].par.concat(nine[b].par), si: split(si),
+      img: LAURO_IMG[a] && LAURO_IMG[b] ? LAURO_IMG[a].concat(LAURO_IMG[b]) : null,
       tees: {
         yellow: { label: 'Gul', cr: yellow[0], slope: yellow[1], len: nine[a].yellow.concat(nine[b].yellow) },
         white: { label: 'Hvit', cr: white[0], slope: white[1], len: nine[a].white.concat(nine[b].white) }
@@ -27,7 +35,7 @@
     lauro_ca: lauro('Lauro Golf (sløyfe 3 + 1)', 'C', 'A', '11,17,5,1,7,13,15,9,3,14,18,10,6,8,4,2,12,16', [72.1, 131], [70.0, 133], [9], [13]),
     guadalhorce: {
       name: 'Real Guadalhorce Golf',
-      note: '', ld: [7], ctp: [17],
+      note: '', ld: [7], ctp: [17], map: 'https://guadalhorce.com/wp-content/uploads/mapa-nuevo-recorrido-1.jpg',
       par: split('4,3,4,5,3,4,5,4,4,5,4,5,3,4,4,4,3,4'),
       si: split('14,17,16,18,15,10,8,2,4,5,1,12,11,9,7,13,6,3'),
       tees: {
@@ -36,7 +44,7 @@
       }
     },
     calanova: {
-      name: 'Calanova Golf Club', note: '', ld: [9], ctp: [13],
+      name: 'Calanova Golf Club', note: '', ld: [9], ctp: [13], img: CALANOVA_IMG,
       par: split('5,4,4,4,4,3,4,3,5,5,4,4,3,5,4,4,3,4'),
       si: split('9,5,13,11,1,7,15,17,3,6,4,18,12,2,8,10,16,14'),
       tees: {

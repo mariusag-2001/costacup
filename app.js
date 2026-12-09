@@ -88,7 +88,7 @@
 
   // Hullkort: bilde (valgfritt, lastes opp av gruppa), lengder for begge tee og hva som er igjen etter drive.
   function holeCard(c, h) {
-    const par = c.par[h - 1], img = d.holeimg?.[c.key]?.['h' + h];
+    const par = c.par[h - 1], own = d.holeimg?.[c.key]?.['h' + h], img = own || c.img?.[h - 1];
     const len = t => c.tees[t]?.len?.[h - 1];
     const tees = ['yellow', 'white'].filter(t => len(t)).map(t => `<div class="${t}${c.tees[t] === c.tee ? ' mine' : ''}"><span>${c.tees[t].label}</span><b>${len(t)} m</b></div>`).join('');
     const L = len(Object.keys(c.tees).find(t => c.tees[t] === c.tee)) || c.len[h - 1];
@@ -96,12 +96,12 @@
     const tags = (c.ld.includes(h) ? '<span class="tag">Lengste drive</span>' : '') + (c.ctp.includes(h) ? '<span class="tag">Nærmest flagget</span>' : '');
     const sl = G.group(d, ui.r, ui.g).filter(p => G.playingHcp(d, ui.r, p) > 0).map(p => ({ p, n: G.strokes(G.playingHcp(d, ui.r, p), c.si[h - 1]) })).filter(x => x.n > 0);
     return `<section class="card holecard">
-      ${img ? `<img class="himg" src="${img}" alt="Hull ${h}">` : ''}
+      ${img ? `<a href="${img}" target="_blank" rel="noopener"><img class="himg" src="${img}" alt="Hull ${h}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></a>` : ''}
       <div class="hrow"><div class="tees">${tees}</div><div class="hpar"><b>Par ${par}</b><small>Indeks ${c.si[h - 1]}</small></div></div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       ${left ? `<div class="left">${left}</div>` : ''}
       ${sl.length ? `<div class="hstr">Slag på hullet: ${sl.map(x => `${name(x.p)} ${x.n}`).join(' · ')}</div>` : ''}
-      <div class="hbtn"><label class="link">${img ? 'Bytt bilde' : 'Legg til bilde av hullet'}<input type="file" accept="image/*" data-himg="${c.key}|${h}" hidden></label>${img ? `<button class="link" data-act="himgdel" data-key="${c.key}" data-h="${h}">Fjern</button>` : ''}</div></section>`;
+      <div class="hbtn">${c.map ? `<a class="link" href="${c.map}" target="_blank" rel="noopener">Banekart</a>` : ''}<label class="link">${own ? 'Bytt bilde' : img ? 'Bruk eget bilde' : 'Legg til bilde av hullet'}<input type="file" accept="image/*" data-himg="${c.key}|${h}" hidden></label>${own ? `<button class="link" data-act="himgdel" data-key="${c.key}" data-h="${h}">Fjern eget</button>` : ''}</div></section>`;
   }
 
   function resizeImage(file, max = 900) {
