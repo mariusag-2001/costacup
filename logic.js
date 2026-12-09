@@ -42,7 +42,7 @@
     const par3 = HOLES.filter(h => par[h - 1] === 3);
     const par5 = HOLES.filter(h => par[h - 1] === 5);
     const ld = rd.ld ? nums(rd.ld).filter(Boolean)
-      : [par5.find(h => h <= 9), par5.find(h => h > 9)].filter(Boolean);
+      : (c.ld || [par5.find(h => h <= 9), par5.find(h => h > 9)]).filter(Boolean);
     return { name: c.name, note: c.note, tee, par, si, parTotal, len: tee.len, par3, ld };
   }
 
