@@ -163,6 +163,24 @@
       </table><p class="muted">Hver 2. pils tatt på rundedagen gir ett slag av på totalen. Fratrekket i parentes står klart, men trekkes først når alle åtte er ferdige med hull 18. Slag-kolonnen er alltid slagene uten øl.${waiting.length ? ' Venter på: ' + waiting.map(r => esc(d.rounds[r].day)).join(', ') + '.' : ''}</p></section>`;
   }
 
+  // Handicap fra resultatet: torsdagens slag gir hcp-indeks (differanse) og spillehcp for fredag og lørdag.
+  function hcpCard() {
+    const R = G.ROUNDS, fmt = v => v === null || v === undefined ? '·' : String(v).replace('.', ',');
+    const rows = G.PIDS.map(p => {
+      const gl = G.grossLine(d, R[0], p), derived = G.derivedIndex(d, p), o = d.players[p].hcp2;
+      const manual = o !== '' && o != null && Number.isFinite(Number(o));
+      return { p, gl, derived, manual, idx: G.hcpIndex(d, R[1], p), ph: [R[1], R[2]].map(r => G.playingHcp(d, r, p)) };
+    }).sort((a, b) => (a.idx === null) - (b.idx === null) || a.idx - b.idx);
+    const waiting = rows.filter(x => x.derived === null && !x.manual).length;
+    return `<section class="card"><h3>Handicap etter resultat</h3>
+      <table><tr><th>#</th><th class="l">Spiller</th><th>Slag tor</th><th>Hcp</th><th>Fre</th><th>Lør</th></tr>
+      ${rows.map((x, i) => `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${dot(x.p)}${name(x.p)}</td>
+        <td>${x.gl.thru === 18 ? x.gl.strokes : x.gl.thru ? `<span class="pend">${x.gl.thru} hull</span>` : '·'}</td>
+        <td><b>${fmt(x.idx)}</b>${x.manual ? '*' : x.derived === null && x.idx !== null ? '<span class="pend"> (oppgitt)</span>' : ''}</td>
+        <td>${x.idx === null ? '·' : x.ph[0]}</td><td>${x.idx === null ? '·' : x.ph[1]}</td></tr>`).join('')}
+      </table><p class="muted">Hcp = (slag torsdag − banens CR) × 113 / slope, mellom 0 og 36. Fre og Lør er slagene man får på den banen (spillehcp). Lavest hcp øverst.${waiting ? ` ${waiting} venter på at torsdagen blir ferdig, og står på oppgitt hcp til da.` : ''}${rows.some(x => x.manual) ? ' * = satt for hånd under ⚙.' : ''}</p></section>`;
+  }
+
   function viewBoard() {
     const team = G.teamScore(d), table = G.standings(d), today = Object.fromEntries(G.standings(d, [ui.r]).map(x => [x.p, x]));
     const gross = G.PIDS.map(p => {
@@ -188,6 +206,7 @@
           ${x.per.map(g => `<td>${g.thru ? signed(g.over) : '·'}</td>`).join('')}<td>${x.thru ? x.strokes : '·'}</td><td class="${x.over < 0 ? 'good' : ''}"><b>${x.thru ? signed(x.over) : '·'}</b></td></tr>`).join('')}
         </table><p class="muted">Plukket opp telles som netto dobbeltbogey. Dette er slagene uten ølregelen.</p></section>
       ${beerRuleCard()}
+      ${hcpCard()}
       ${roundTabs()}
       ${tt ? `<section class="card"><h3>Lagkamp ${esc(d.rounds[ui.r].day.toLowerCase())}</h3>
         <table><tr><th class="l"></th><th>${teamName('a')}</th><th>${teamName('b')}</th></tr>
