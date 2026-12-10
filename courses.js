@@ -9,6 +9,7 @@
   const th = n => `${LU}elementor/thumbs/hoyo-${n}-${LT}.jpg`, fu = f => `${LU}2026/07/${f}.jpg`;
   const LAURO_IMG = { A: [fu('hoyo1'), fu('hoyo-2'), th(3), fu('hoyo-4'), th(5), th(6), fu('hoyo-7'), th(8), th(9)],
     B: [fu('hoyo-10'), fu('hoyo-11'), fu('hoyo-12'), fu('hoyo-13'), th(14), th(15), fu('hoyo-16'), th(17), fu('hoyo-18')] };
+  const GUADALHORCE_IMG = Array.from({ length: 18 }, (_, i) => `https://guadalhorce.com/wp-content/uploads/Hoyo_${i + 1}_hoyo.png`);
   const CALANOVA_IMG = Array.from({ length: 18 }, (_, i) => `https://www.calanovagolf.es/web/img/hoyos/hoyo-${i + 1}.jpg`);
 
   // Lauro har tre nihullssløyfer (A, B, C). Indeksen avhenger av kombinasjonen.
@@ -35,7 +36,7 @@
     lauro_ca: lauro('Lauro Golf (sløyfe 3 + 1)', 'C', 'A', '11,17,5,1,7,13,15,9,3,14,18,10,6,8,4,2,12,16', [72.1, 131], [70.0, 133], [9], [13]),
     guadalhorce: {
       name: 'Real Guadalhorce Golf',
-      note: '', ld: [7], ctp: [17], map: 'https://guadalhorce.com/wp-content/uploads/mapa-nuevo-recorrido-1.jpg',
+      note: '', ld: [7], ctp: [17], img: GUADALHORCE_IMG, map: 'https://guadalhorce.com/wp-content/uploads/mapa-nuevo-recorrido-1.jpg',
       par: split('4,3,4,5,3,4,5,4,4,5,4,5,3,4,4,4,3,4'),
       si: split('14,17,16,18,15,10,8,2,4,5,1,12,11,9,7,13,6,3'),
       tees: {
