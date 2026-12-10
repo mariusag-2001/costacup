@@ -268,7 +268,7 @@
   function pilsLine() {
     const b = G.beers(d);
     const rows = G.PIDS.slice().sort((x, y) => b.per[y].total - b.per[x].total), top = b.per[rows[0]].total;
-    return `<p class="center pils">🍺 <b>${b.total}</b> pils totalt${top > 0 ? ` · Pilskongen ${who(rows.filter(p => b.per[p].total === top))} (${top})` : ''} · <a href="#" data-tab="games">se oversikt</a></p>`;
+    return `<p class="center pils">🍺 <b>${b.total}</b> pils totalt · ${teamName('a')} ${b.team.a} – ${b.team.b} ${teamName('b')}${top > 0 ? ` · Pilskongen ${who(rows.filter(p => b.per[p].total === top))} (${top})` : ''} · <a href="#" data-tab="games">se oversikt</a></p>`;
   }
 
   function pilsCard() {
@@ -277,7 +277,9 @@
     const can = p => p === ui.me || admin();
     return `<section class="card beers"><h3>Pilstelleren</h3>
       <div class="bigtotal"><b>${b.total}</b><span>pils totalt</span></div>
-      <p class="center muted">${teamName('a')} ${b.team.a} · ${teamName('b')} ${b.team.b}${top > 0 ? ` · Pilskongen: <b>${who(rows.filter(p => b.per[p].total === top))}</b> (${top})` : ''}</p>
+      <div class="teambeer">${['a', 'b'].map(t => `<div class="tb ${t}"><span>${teamName(t)}</span><b>${b.team[t]}</b><small>pils${b.team[t] ? ` · ${(b.team[t] / (G.PIDS.filter(p => d.players[p].team === t).length || 1)).toFixed(1).replace('.', ',')} per mann` : ''}</small>
+          <em>${['r1', 'r2', 'r3'].map((r, i) => `${['Tor', 'Fre', 'Lør'][i]} ${b.teamDays[t][r]}`).join(' · ')}</em></div>`).join('')}</div>
+      ${top > 0 ? `<p class="center muted">Pilskongen: <b>${who(rows.filter(p => b.per[p].total === top))}</b> (${top})</p>` : ''}
       <table><tr><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Sum</th><th></th></tr>
       ${rows.map(p => `<tr class="${p === ui.me ? 'me' : ''}"><td class="l">${dot(p)}${name(p)}</td>
         ${['r1', 'r2', 'r3'].map(r => `<td>${b.per[p].days[r] || '·'}</td>`).join('')}<td><b>${b.per[p].total}</b></td>

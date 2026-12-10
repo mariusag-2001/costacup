@@ -280,6 +280,7 @@
     const per = {};
     let total = 0;
     const team = { a: 0, b: 0 };
+    const teamDays = { a: { r1: 0, r2: 0, r3: 0, other: 0 }, b: { r1: 0, r2: 0, r3: 0, other: 0 } };
     for (const p of PIDS) {
       const list = Object.values(d.beers?.[p] || {}).filter(x => x && x.t);
       const days = { r1: 0, r2: 0, r3: 0, other: 0 };
@@ -287,8 +288,9 @@
       per[p] = { total: list.length, days, today: today === 'other' ? 0 : days[today] };
       total += list.length;
       team[d.players[p].team] += list.length;
+      for (const k of Object.keys(days)) teamDays[d.players[p].team][k] += days[k];
     }
-    return { total, per, team, today };
+    return { total, per, team, teamDays, today };
   }
 
   window.Golf = { ROUNDS, PIDS, HOLES, build, card, playingHcp, strokes, score, done, points, jokerHole,

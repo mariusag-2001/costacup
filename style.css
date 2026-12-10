@@ -175,3 +175,9 @@ textarea[data-path]{width:100%;padding:8px;border:1px solid var(--line);border-r
 .left{margin-top:8px;display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.left b{color:var(--ink)}
 .hstr{margin-top:6px;font-size:13px}
 .hbtn{margin-top:8px;display:flex;gap:14px}.hbtn .link{font-size:13px;color:var(--muted);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer}
+
+.teambeer{display:flex;gap:10px;margin:10px 0}
+.tb{flex:1;border-radius:14px;padding:10px;text-align:center;color:#fff}
+.tb.a{background:var(--skoda)}.tb.b{background:var(--tesla)}
+.tb span{display:block;font-weight:700;font-size:15px}.tb b{display:block;font-size:44px;line-height:1.1}
+.tb small{display:block;opacity:.9;font-size:12px}.tb em{display:block;margin-top:6px;font-style:normal;font-size:12px;opacity:.95}
