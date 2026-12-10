@@ -100,5 +100,22 @@
   const targets = (d, p, any) => G.PIDS.filter(x => x !== p && (any || d.players[x].team !== d.players[p].team));
   const dareUsed = (d, to, r) => dares(d).filter(x => x.to === to && x.r === r).length;
 
-  Object.assign(G, { prizes, prizeSnapshot, dares, targets, dareUsed, dareMin: DARE_MIN, dareCap: DARE_CAP });
+  // ---------- Ølregel: 2 pils = 1 slag av på totalen, trukket først når runden er ferdig ----------
+  // Slagene i de vanlige tabellene røres aldri. Fratrekket per runde gjelder pilsene tatt den dagen
+  // (Tor/Fre/Lør), og settes inn når alle har ført hull 18 (eller admin avslutter runden).
+  function beerRule(d) {
+    const b = G.beers(d);
+    return G.PIDS.map(p => {
+      let beers = 0, applied = 0, pending = 0, strokes = 0, over = 0, thru = 0;
+      const per = G.ROUNDS.map(r => {
+        const gl = G.grossLine(d, r, p), n = b.per[p].days[r], cut = Math.floor(n / 2), final = G.prizes(d, r).revealed;
+        beers += n; strokes += gl.strokes; over += gl.over; thru += gl.thru;
+        if (final) applied += cut; else pending += cut;
+        return { r, beers: n, cut, final, strokes: gl.strokes, thru: gl.thru };
+      });
+      return { p, per, beers, applied, pending, strokes, over, thru, adjStrokes: strokes - applied, adjOver: over - applied };
+    });
+  }
+
+  Object.assign(G, { prizes, prizeSnapshot, dares, targets, dareUsed, beerRule, dareMin: DARE_MIN, dareCap: DARE_CAP });
 })();

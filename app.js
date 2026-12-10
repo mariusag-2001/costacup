@@ -150,6 +150,19 @@
       : ''}<p class="muted">Den med flest slag på hele runden spanderer pils på alle.</p></section>`;
   }
 
+  // Ølregel: 2 pils = 1 slag av på totalen. Trekkes først når alle er ferdige med hull 18 den dagen.
+  function beerRuleCard() {
+    const rows = G.beerRule(d).sort((a, b) => (b.thru > 0) - (a.thru > 0) || a.adjOver - b.adjOver || b.thru - a.thru);
+    const waiting = G.ROUNDS.filter(r => !G.prizes(d, r).revealed && rows.some(x => x.per.find(q => q.r === r).beers >= 2));
+    return `<section class="card"><h3>Slag med ølregel 🍺</h3>
+      <table><tr><th>#</th><th class="l">Spiller</th><th>Slag</th><th>Øl</th><th>Av</th><th>Med øl</th><th>±</th></tr>
+      ${rows.map((x, i) => `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${dot(x.p)}${name(x.p)}</td>
+        <td>${x.thru ? x.strokes : '·'}</td><td>${x.beers || '·'}</td>
+        <td>${x.applied ? '−' + x.applied : ''}${x.pending ? `<span class="pend">${x.applied ? ' ' : ''}(−${x.pending})</span>` : ''}${x.applied || x.pending ? '' : '·'}</td>
+        <td><b>${x.thru ? x.adjStrokes : '·'}</b></td><td class="${x.adjOver < 0 ? 'good' : ''}"><b>${x.thru ? signed(x.adjOver) : '·'}</b></td></tr>`).join('')}
+      </table><p class="muted">Hver 2. pils tatt på rundedagen gir ett slag av på totalen. Fratrekket i parentes står klart, men trekkes først når alle åtte er ferdige med hull 18. Slag-kolonnen er alltid slagene uten øl.${waiting.length ? ' Venter på: ' + waiting.map(r => esc(d.rounds[r].day)).join(', ') + '.' : ''}</p></section>`;
+  }
+
   function viewBoard() {
     const team = G.teamScore(d), table = G.standings(d), today = Object.fromEntries(G.standings(d, [ui.r]).map(x => [x.p, x]));
     const gross = G.PIDS.map(p => {
@@ -173,7 +186,8 @@
         <table><tr><th>#</th><th class="l">Spiller</th><th>Tor</th><th>Fre</th><th>Lør</th><th>Slag</th><th>±</th></tr>
         ${gross.map((x, i) => `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${dot(x.p)}${name(x.p)}</td>
           ${x.per.map(g => `<td>${g.thru ? signed(g.over) : '·'}</td>`).join('')}<td>${x.thru ? x.strokes : '·'}</td><td class="${x.over < 0 ? 'good' : ''}"><b>${x.thru ? signed(x.over) : '·'}</b></td></tr>`).join('')}
-        </table><p class="muted">Plukket opp telles som netto dobbeltbogey.</p></section>
+        </table><p class="muted">Plukket opp telles som netto dobbeltbogey. Dette er slagene uten ølregelen.</p></section>
+      ${beerRuleCard()}
       ${roundTabs()}
       ${tt ? `<section class="card"><h3>Lagkamp ${esc(d.rounds[ui.r].day.toLowerCase())}</h3>
         <table><tr><th class="l"></th><th>${teamName('a')}</th><th>${teamName('b')}</th></tr>
