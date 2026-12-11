@@ -669,6 +669,7 @@
           <p class="muted">Spillehandicap: ${G.PIDS.map(p => `${name(p)} ${G.playingHcp(d, r, p)}`).join(' · ')}</p>
           ${admin() ? `<button class="link" data-act="wipe" data-r="${r}">Slett alle scorer ${esc(rd.day.toLowerCase())}</button>` : ''}</section>`;
       }).join('')}
+      ${notifCard()}
       <section class="card">${admin() ? '<button class="link" data-act="chatclear">Tøm chatten</button><br>' : ''}${admin() ? `<p class="muted">Glemt PIN? Nullstill for den det gjelder:</p>${G.PIDS.filter(p => d.pins[p]).map(p => `<button class="link" data-act="resetpin" data-p="${p}">${name(p)}</button>`).join(' ')}<br><button class="link" data-act="resetpins">Nullstill alle PIN-koder</button>` : ''}
         <button class="link" data-act="logout">Logg ut</button></section>`;
   }
@@ -710,6 +711,7 @@
     const old = G.score(d, ui.r, p, ui.hole) || {};
     const next = Object.assign({}, old, change(old));
     if (!old.t || next.g !== old.g) next.t = Date.now();
+    seen[`${ui.r}/${p}/${ui.hole}`] = next.t || 0; saveSeen();
     Store.set(`scores/${ui.r}/${p}/h${ui.hole}`, next);
   }
 
@@ -761,6 +763,10 @@
     },
     dayview: b => { ui.dayView = b.dataset.v; },
     dayrank: b => { ui.dayRank = b.dataset.v; },
+    notif: b => {
+      localStorage.setItem('golf:notif', b.dataset.v);
+      if (b.dataset.v === 'on' && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(() => render(true));
+    },
     showstart: () => { ui.show = { i: 0, open: false }; window.scrollTo(0, 0); },
     showclose: () => { ui.show = null; },
     shownext: () => { if (!ui.show.open) ui.show.open = true; else ui.show = { i: ui.show.i + 1, open: false }; },
@@ -893,6 +899,67 @@
     if (flip) render();
   }, 1000);
 
+  // ---------- Varsler: nye scorer fra de andre ----------
+  const NKEY = 'golf:notifseen:' + window.GOLF_CONFIG.trip + (location.search.includes('db=') ? ':test' : '');
+  const notifOn = () => localStorage.getItem('golf:notif') !== 'off';
+  let seen = null, nSeeded = false, ntoastTimer = null;
+  try { seen = JSON.parse(localStorage.getItem(NKEY)); } catch { seen = null; }
+  if (seen) nSeeded = true; else seen = {};
+  const saveSeen = () => { try { localStorage.setItem(NKEY, JSON.stringify(seen)); } catch {} };
+
+  function scoreText(data, r, p, h, s) {
+    const nm = esc(data.players[p]?.name || p), c = G.card(data, r), par = c.par[h - 1];
+    if (s.x) return `${nm} plukket opp på hull ${h}`;
+    const diff = s.g - par;
+    const lab = s.g === 1 ? 'Hole in one!' : diff <= -2 ? 'Eagle' : diff === -1 ? 'Birdie' : diff === 0 ? 'Par' : diff === 1 ? 'Bogey' : diff === 2 ? 'Dobbelbogey' : '+' + diff;
+    return `${nm}: ${s.g} slag på hull ${h} (${lab})`;
+  }
+
+  function announce(items) {
+    if (!items.length || !notifOn()) return;
+    const lines = items.slice(-3).map(x => x.text);
+    const extra = items.length > 3 ? `<small>+ ${items.length - 3} til</small>` : '';
+    const plain = lines.map(t => t.replace(/<[^>]+>/g, '')).join('\n') + (items.length > 3 ? `\n+ ${items.length - 3} til` : '');
+    if (document.hidden) {
+      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+        navigator.serviceWorker.ready.then(reg => reg.showNotification('Costa Cup', { body: plain, icon: 'icon.png', tag: 'score', renotify: true, vibrate: [120, 60, 120] })).catch(() => {});
+      }
+      return;
+    }
+    let el = $('#ntoast');
+    if (!el) { el = document.createElement('div'); el.id = 'ntoast'; document.body.appendChild(el); }
+    el.innerHTML = '🔔 ' + lines.join('<br>🔔 ') + extra; el.hidden = false;
+    clearTimeout(ntoastTimer);
+    ntoastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+    if (navigator.vibrate) navigator.vibrate(120);
+  }
+
+  function checkNew() {
+    const data = G.build(Store.data), fresh = [];
+    for (const r of G.ROUNDS) for (const p of G.PIDS) for (const h of G.HOLES) {
+      const s = G.score(data, r, p, h);
+      if (!G.done(s)) continue;
+      const key = `${r}/${p}/${h}`, t = s.t || 0;
+      if (seen[key] === t) continue;
+      seen[key] = t;
+      fresh.push({ t, text: scoreText(data, r, p, h, s) });
+    }
+    if (!fresh.length) return;
+    saveSeen();
+    // Første gang, og til databasen har svart, merkes alt som sett uten varsel.
+    if (!nSeeded) { if (Store.online) nSeeded = true; return; }
+    announce(fresh.sort((a, b) => a.t - b.t));
+  }
+
+  function notifCard() {
+    const supported = 'Notification' in window, perm = supported ? Notification.permission : 'unsupported', on = notifOn();
+    return `<section class="card"><h3>Varsler</h3>
+      <p class="muted">Du får en melding hver gang noen andre fører score på et hull, uansett flight og lag. Egne scorer varsles ikke.</p>
+      <div class="seg small"><button class="${on ? 'on' : ''}" data-act="notif" data-v="on">På</button><button class="${on ? '' : 'on'}" data-act="notif" data-v="off">Av</button></div>
+      <p class="muted">${perm === 'granted' ? 'Systemvarsler er tillatt: meldingen vises også når appen ligger i bakgrunnen (så lenge telefonen holder den våken).' : perm === 'denied' ? 'Systemvarsler er blokkert i nettleseren. Meldingen vises bare i appen mens den er åpen.' : perm === 'unsupported' ? 'Denne nettleseren støtter ikke systemvarsler. På iPhone må appen først legges til på hjemskjermen. Meldingen vises i appen mens den er åpen.' : 'Trykk På for å tillate systemvarsler. Ellers vises meldingen bare i appen mens den er åpen.'}</p></section>`;
+  }
+
+  Store.on(checkNew);
   Store.on(() => render());
   Store.start();
   render(true);
