@@ -567,6 +567,51 @@
       <p class="muted">* Plukket opp, ført som netto dobbeltbogey. Joker teller ikke her.</p></section>`;
   }
 
+  // Resultat per dag: hvem som var best, både med handicap (netto, med joker) og på slag (brutto).
+  function dayRows(r) {
+    return G.standings(d, [r]).map(x => {
+      const t = x.per[0], gl = G.grossLine(d, r, x.p);
+      return { p: x.p, thru: t.thru, pts: t.pts, diff: x.diff, front: t.front, back: t.back, strokes: gl.strokes, over: gl.over, gthru: gl.thru };
+    }).filter(x => x.thru);
+  }
+  const netKey = x => -x.diff, grossKey = x => x.over;
+  function leaders(rows, key) {
+    if (!rows.length) return [];
+    const best = Math.min(...rows.map(key));
+    return rows.filter(x => key(x) === best);
+  }
+  const dayFinal = r => G.PIDS.every(p => G.grossLine(d, r, p).thru === 18) || G.prizes(d, r).revealed;
+
+  function dayResultCard() {
+    const r = ui.r, mode = ui.dayRank || 'net', rows = dayRows(r);
+    if (!rows.length) return '';
+    const key = mode === 'gross' ? grossKey : netKey;
+    rows.sort((a, b) => key(a) - key(b) || b.pts - a.pts || b.thru - a.thru);
+    const rank = x => 1 + rows.filter(y => key(y) < key(x)).length;
+    const final = dayFinal(r), medal = ['🥇', '🥈', '🥉'];
+    const win = (title, list, text) => `<div><small>${title}</small><b>${who(list.map(x => x.p))}</b><span>${text(list[0])}</span></div>`;
+    const ln = leaders(rows, netKey), lg = leaders(rows, grossKey);
+    return `<section class="card"><h3>${esc(d.rounds[r].day)}: hvem var best?</h3>
+      <div class="wins">${win(final ? '🏆 Beste netto' : 'Leder netto', ln, x => x.pts + ' poeng')}${win(final ? '🏆 Beste brutto' : 'Leder brutto', lg, x => x.strokes + ' slag (' + signed(x.over) + ')')}</div>
+      <div class="seg small"><button class="${mode === 'net' ? 'on' : ''}" data-act="dayrank" data-v="net">Netto (handicap)</button><button class="${mode === 'gross' ? 'on' : ''}" data-act="dayrank" data-v="gross">Brutto (slag)</button></div>
+      <table><tr><th>#</th><th class="l">Spiller</th><th>Poeng</th><th>±</th><th>Slag</th><th>±</th><th>Hull</th></tr>
+      ${rows.map(x => { const n = rank(x); return `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${medal[n - 1] || n}</td>
+        <td class="l">${dot(x.p)}${name(x.p)}<small class="sub">Ut ${x.front} · Inn ${x.back}</small></td>
+        <td class="${mode === 'net' ? 'hl' : ''}"><b>${x.pts}</b></td><td class="${x.diff > 0 ? 'good' : ''}">${signed(x.diff)}</td>
+        <td class="${mode === 'gross' ? 'hl' : ''}"><b>${x.gthru ? x.strokes : '·'}</b></td><td class="${x.over < 0 ? 'good' : ''}">${x.gthru ? signed(x.over) : '·'}</td>
+        <td>${x.thru}</td></tr>`; }).join('')}</table>
+      <p class="muted">${final ? 'Endelig resultat.' : 'Foreløpig, runden pågår.'} Poeng er netto stableford med joker, ± er poeng mot 2 per hull. Slag er brutto uten ølregelen, ± er over par. Ut/Inn er poeng på hull 1–9 og 10–18.</p></section>`;
+  }
+
+  function dayByDayCard() {
+    const rows = G.ROUNDS.map(r => ({ r, list: dayRows(r), final: dayFinal(r) })).filter(x => x.list.length);
+    if (!rows.length) return '';
+    const cell = (x, key, text) => { const l = leaders(x.list, key); return `<b>${who(l.map(y => y.p))}</b><small class="sub">${text(l[0])}${x.final ? '' : ' · pågår'}</small>`; };
+    return `<section class="card"><h3>Dag for dag</h3>
+      <table><tr><th class="l">Dag</th><th class="l">Beste netto</th><th class="l">Beste brutto</th></tr>
+      ${rows.map(x => `<tr><td class="l">${esc(d.rounds[x.r].day)}</td><td class="l">${cell(x, netKey, y => y.pts + ' poeng')}</td><td class="l">${cell(x, grossKey, y => y.strokes + ' slag')}</td></tr>`).join('')}</table></section>`;
+  }
+
   function viewDay() {
     if (ui.show) return viewShow();
     const seg = `<div class="seg small">${[['day', 'Dagstavla'], ['trip', 'Hele turen'], ['card', 'Mitt kort']].map(([k, l]) => `<button class="${ui.dayView === k ? 'on' : ''}" data-act="dayview" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -576,6 +621,8 @@
     if (!b.rows.length) return roundTabs() + seg + '<section class="card"><p class="muted">Dagstavla fylles når scorene kommer inn.</p></section>';
     const holeLine = (label, h) => `<div class="line"><span>${label}</span><b>Hull ${h.h} (par ${h.par})<small>${(h.avg > 0 ? '+' : '') + h.avg.toFixed(1).replace('.', ',')} i snitt</small></b></div>`;
     return `${roundTabs()}${seg}
+      ${dayResultCard()}
+      ${dayByDayCard()}
       ${beerCard()}
       <button class="primary big showbtn" data-act="showstart">Start kveldsshowet</button>
       ${battleCard()}
@@ -713,6 +760,7 @@
       for (const k of ['scores', 'jokers', 'comps']) Store.set(`${k}/${b.dataset.r}`, null);
     },
     dayview: b => { ui.dayView = b.dataset.v; },
+    dayrank: b => { ui.dayRank = b.dataset.v; },
     showstart: () => { ui.show = { i: 0, open: false }; window.scrollTo(0, 0); },
     showclose: () => { ui.show = null; },
     shownext: () => { if (!ui.show.open) ui.show.open = true; else ui.show = { i: ui.show.i + 1, open: false }; },

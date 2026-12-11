@@ -74,8 +74,8 @@
   }
 
   function dayBoard(d, r) {
-    const players = G.group(d, r, 'g1').concat(G.group(d, r, 'g2'));
-    const rows = players.map(p => dayPlayer(d, r, p)).filter(x => x.t.thru);
+    // Alle åtte, ikke bare de som står i flightene: feil i flight-oppsettet skal ikke utelate noen.
+    const rows = G.PIDS.map(p => dayPlayer(d, r, p)).filter(x => x.t.thru);
     const angles = [], wins = {};
     for (const [key, title, sub, dir, fmt, skipZero] of ANGLES) {
       const w = pick(rows, key, dir, skipZero);

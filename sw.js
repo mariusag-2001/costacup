@@ -1,5 +1,5 @@
 // Appen skal kunne åpnes uten dekning. Nett først, mellomlager som reserve.
-const CACHE = 'costacup-v16';
+const CACHE = 'costacup-v17';
 const FILES = ['./', 'index.html', 'style.css', 'config.js', 'courses.js', 'store.js', 'logic.js', 'day.js', 'fun.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', e => {
