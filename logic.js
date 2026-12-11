@@ -97,7 +97,8 @@
     return v !== null ? v : startIndex(d, p);
   }
 
-  function playingHcp(d, r, p) {
+  // Spillehcp for én spiller alene (uten scramble-lagshcp).
+  function indivHcp(d, r, p) {
     const idx = hcpIndex(d, r, p);
     if (idx === null) return 0;
     const c = card(d, r);
@@ -157,13 +158,30 @@
     }).sort((a, b) => b.diff - a.diff || b.pts - a.pts || b.thru - a.thru);
   }
 
+  // Scramble: plass 1+2 og plass 3+4 i hver flight er lag. Begge på laget får samme score og lagshcp.
+  const isScramble = (d, r) => d.rounds[r].format === 'scramble';
+  function pairs(d, r) {
+    const out = [];
+    for (const g of ['g1', 'g2']) { const m = group(d, r, g); for (let i = 0; i < m.length; i += 2) out.push(m.slice(i, i + 2)); }
+    return out;
+  }
+  const partner = (d, r, p) => isScramble(d, r) ? (pairs(d, r).find(x => x.includes(p))?.find(q => q !== p) || null) : null;
+  const isSecond = (d, r, p) => isScramble(d, r) && pairs(d, r).some(x => x[1] === p);
+  // Lagshcp i scramble: 35 % av laveste og 15 % av høyeste spillehcp.
+  function playingHcp(d, r, p) {
+    const q = partner(d, r, p), a = indivHcp(d, r, p);
+    if (!q) return a;
+    const b = indivHcp(d, r, q);
+    return Math.round(0.35 * Math.min(a, b) + 0.15 * Math.max(a, b));
+  }
+
   const group = (d, r, g) => String(d.rounds[r][g] || '').split(',').filter(p => PIDS.includes(p));
   const groupOf = (d, r, p) => group(d, r, 'g2').includes(p) ? 'g2' : 'g1';
 
   // Lagkamper (matchplay på stablefordpoeng).
   function matches(d, r) {
     const fmt = d.rounds[r].format, list = [];
-    if (fmt === 'team' || fmt === 'none') return list;
+    if (fmt === 'team' || fmt === 'none' || fmt === 'scramble') return list;
     for (const g of ['g1', 'g2']) {
       const m = group(d, r, g);
       const a = m.filter(p => d.players[p].team === 'a'), b = m.filter(p => d.players[p].team === 'b');
@@ -295,5 +313,5 @@
 
   window.Golf = { ROUNDS, PIDS, HOLES, build, card, playingHcp, strokes, score, done, points, jokerHole,
     roundStats, standings, group, groupOf, matches, teamScore, teamTotals, beer, skins, snake,
-    holeGross, grossLine, startIndex, derivedIndex, hcpIndex, beers };
+    holeGross, grossLine, indivHcp, isScramble, pairs, partner, isSecond, startIndex, derivedIndex, hcpIndex, beers };
 })();

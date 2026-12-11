@@ -22,6 +22,7 @@
   const signed = n => (n > 0 ? '+' : '') + n;
   const half = n => String(n).replace('.5', '½').replace(/^0½/, '½');
   const who = list => list.map(name).join(', ');
+  const pairLabel = p => { const q = G.partner(d, ui.r, p); return q ? `${name(p)} + ${name(q)}` : name(p); };
 
   // ---------- Innlogging ----------
   function viewLogin() {
@@ -67,7 +68,7 @@
     const canJoker = !G.done(s) && (jokerHere || jokerFree);
     const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-p="${p}" data-v="${val}">${label}</button>`;
     return `<section class="card player ${jokerHere ? 'jokered' : ''}">
-      <header>${dot(p)}<b>${name(p)}</b><small class="sh">spillehcp ${ph}</small><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
+      <header>${dot(p)}<b>${pairLabel(p)}</b><small class="sh">${G.partner(d, ui.r, p) ? 'lagshcp' : 'spillehcp'} ${ph}</small><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
         <span class="tot">${total} p</span></header>
       <div class="stepper">
         <button data-act="score" data-p="${p}" data-v="-1" aria-label="Ett slag mindre">−</button>
@@ -136,7 +137,8 @@
       }).join('')}</div>
       ${holeCard(c, h)}
       ${comps.join('')}
-      ${G.group(d, ui.r, ui.g).map(p => playerCard(p, h, c)).join('')}
+      ${G.group(d, ui.r, ui.g).filter(p => !G.isSecond(d, ui.r, p)).map(p => playerCard(p, h, c)).join('')}
+      ${G.isScramble(d, ui.r) ? '<p class="muted center">Scramble: ett resultat per lag. Den som fører, fører for begge på laget.</p>' : ''}
       ${snake ? `<p class="snake">Slangen eies av <b>${name(snake.p)}</b> (hull ${snake.h})</p>` : ''}
       ${h < 18 ? `<button class="primary big" data-act="hole" data-v="1">Neste hull</button>` : ''}`;
   }
@@ -169,7 +171,7 @@
     const rows = G.PIDS.map(p => {
       const gl = G.grossLine(d, R[0], p), derived = G.derivedIndex(d, p), o = d.players[p].hcp2;
       const manual = o !== '' && o != null && Number.isFinite(Number(o));
-      return { p, gl, derived, manual, idx: G.hcpIndex(d, R[1], p), ph: [R[1], R[2]].map(r => G.playingHcp(d, r, p)) };
+      return { p, gl, derived, manual, idx: G.hcpIndex(d, R[1], p), ph: [R[1], R[2]].map(r => G.indivHcp(d, r, p)) };
     }).sort((a, b) => (a.idx === null) - (b.idx === null) || a.idx - b.idx);
     const waiting = rows.filter(x => x.derived === null && !x.manual).length;
     return `<section class="card"><h3>Handicap etter resultat</h3>
@@ -230,6 +232,7 @@
     for (const r of G.ROUNDS) {
       const c = G.card(d, r), day = esc(d.rounds[r].day);
       for (const p of G.PIDS) {
+        if (G.isSecond(d, r, p)) continue;
         for (const h of G.HOLES) {
           const s = G.score(d, r, p, h);
           if (!G.done(s) || s.x) continue;
@@ -569,9 +572,9 @@
 
   // Resultat per dag: hvem som var best, både med handicap (netto, med joker) og på slag (brutto).
   function dayRows(r) {
-    return G.standings(d, [r]).map(x => {
-      const t = x.per[0], gl = G.grossLine(d, r, x.p);
-      return { p: x.p, thru: t.thru, pts: t.pts, diff: x.diff, front: t.front, back: t.back, strokes: gl.strokes, over: gl.over, gthru: gl.thru };
+    return G.standings(d, [r]).filter(x => !G.isSecond(d, r, x.p)).map(x => {
+      const t = x.per[0], gl = G.grossLine(d, r, x.p), q = G.partner(d, r, x.p);
+      return { p: x.p, lab: q ? `${name(x.p)} + ${name(q)}` : name(x.p), thru: t.thru, pts: t.pts, diff: x.diff, front: t.front, back: t.back, strokes: gl.strokes, over: gl.over, gthru: gl.thru };
     }).filter(x => x.thru);
   }
   const netKey = x => -x.diff, grossKey = x => x.over;
@@ -589,14 +592,14 @@
     rows.sort((a, b) => key(a) - key(b) || b.pts - a.pts || b.thru - a.thru);
     const rank = x => 1 + rows.filter(y => key(y) < key(x)).length;
     const final = dayFinal(r), medal = ['🥇', '🥈', '🥉'];
-    const win = (title, list, text) => `<div><small>${title}</small><b>${who(list.map(x => x.p))}</b><span>${text(list[0])}</span></div>`;
+    const win = (title, list, text) => `<div><small>${title}</small><b>${list.map(x => x.lab).join(', ')}</b><span>${text(list[0])}</span></div>`;
     const ln = leaders(rows, netKey), lg = leaders(rows, grossKey);
     return `<section class="card"><h3>${esc(d.rounds[r].day)}: hvem var best?</h3>
       <div class="wins">${win(final ? '🏆 Beste netto' : 'Leder netto', ln, x => x.pts + ' poeng')}${win(final ? '🏆 Beste brutto' : 'Leder brutto', lg, x => x.strokes + ' slag (' + signed(x.over) + ')')}</div>
       <div class="seg small"><button class="${mode === 'net' ? 'on' : ''}" data-act="dayrank" data-v="net">Netto (handicap)</button><button class="${mode === 'gross' ? 'on' : ''}" data-act="dayrank" data-v="gross">Brutto (slag)</button></div>
       <table><tr><th>#</th><th class="l">Spiller</th><th>Poeng</th><th>±</th><th>Slag</th><th>±</th><th>Hull</th></tr>
       ${rows.map(x => { const n = rank(x); return `<tr class="${x.p === ui.me ? 'me' : ''}"><td>${medal[n - 1] || n}</td>
-        <td class="l">${dot(x.p)}${name(x.p)}<small class="sub">Ut ${x.front} · Inn ${x.back}</small></td>
+        <td class="l">${dot(x.p)}${x.lab}<small class="sub">Ut ${x.front} · Inn ${x.back}</small></td>
         <td class="${mode === 'net' ? 'hl' : ''}"><b>${x.pts}</b></td><td class="${x.diff > 0 ? 'good' : ''}">${signed(x.diff)}</td>
         <td class="${mode === 'gross' ? 'hl' : ''}"><b>${x.gthru ? x.strokes : '·'}</b></td><td class="${x.over < 0 ? 'good' : ''}">${x.gthru ? signed(x.over) : '·'}</td>
         <td>${x.thru}</td></tr>`; }).join('')}</table>
@@ -606,7 +609,7 @@
   function dayByDayCard() {
     const rows = G.ROUNDS.map(r => ({ r, list: dayRows(r), final: dayFinal(r) })).filter(x => x.list.length);
     if (!rows.length) return '';
-    const cell = (x, key, text) => { const l = leaders(x.list, key); return `<b>${who(l.map(y => y.p))}</b><small class="sub">${text(l[0])}${x.final ? '' : ' · pågår'}</small>`; };
+    const cell = (x, key, text) => { const l = leaders(x.list, key); return `<b>${l.map(y => y.lab).join(', ')}</b><small class="sub">${text(l[0])}${x.final ? '' : ' · pågår'}</small>`; };
     return `<section class="card"><h3>Dag for dag</h3>
       <table><tr><th class="l">Dag</th><th class="l">Beste netto</th><th class="l">Beste brutto</th></tr>
       ${rows.map(x => `<tr><td class="l">${esc(d.rounds[x.r].day)}</td><td class="l">${cell(x, netKey, y => y.pts + ' poeng')}</td><td class="l">${cell(x, grossKey, y => y.strokes + ' slag')}</td></tr>`).join('')}</table></section>`;
@@ -663,8 +666,9 @@
           <label class="field">Indeks hull 1–18 ${input(`rounds/${r}/si`, c.si.join(','))}</label>
           <label class="field">Hull med lengste drive (ett hull) ${input(`rounds/${r}/ld`, c.ld.join(','))}</label>
           <label class="field">Hull med nærmest flagget (ett par 3-hull) ${input(`rounds/${r}/ctp`, c.ctp.join(','))}</label>
-          <label class="field">Lagkamp ${select(`rounds/${r}/format`, rd.format, [['team', 'Lag mot lag (netto og slag)'], ['none', 'Ingen lagkamp'], ['best', 'Beste ball'], ['sum', 'Begge teller'], ['single', 'Singel']])}</label>
+          <label class="field">Lagkamp ${select(`rounds/${r}/format`, rd.format, [['team', 'Lag mot lag (netto og slag)'], ['none', 'Ingen lagkamp'], ['best', 'Beste ball'], ['sum', 'Begge teller'], ['single', 'Singel'], ['scramble', 'Scramble (par, lagshcp 35/15)']])}</label>
           <div class="flight"><b>Flight 1</b>${fl('g1')}</div><div class="flight"><b>Flight 2</b>${fl('g2')}</div>
+          ${rd.format === 'scramble' ? '<p class="muted">Scramble: plass 1+2 er ett lag og plass 3+4 er ett lag i hver flight.</p>' : ''}
           ${dup ? '<p class="warn">En spiller står to ganger eller mangler.</p>' : ''}
           <p class="muted">Spillehandicap: ${G.PIDS.map(p => `${name(p)} ${G.playingHcp(d, r, p)}`).join(' · ')}</p>
           ${admin() ? `<button class="link" data-act="wipe" data-r="${r}">Slett alle scorer ${esc(rd.day.toLowerCase())}</button>` : ''}</section>`;
@@ -711,8 +715,11 @@
     const old = G.score(d, ui.r, p, ui.hole) || {};
     const next = Object.assign({}, old, change(old));
     if (!old.t || next.g !== old.g) next.t = Date.now();
-    seen[`${ui.r}/${p}/${ui.hole}`] = next.t || 0; saveSeen();
-    Store.set(`scores/${ui.r}/${p}/h${ui.hole}`, next);
+    for (const q of [p, G.partner(d, ui.r, p)].filter(Boolean)) {
+      seen[`${ui.r}/${q}/${ui.hole}`] = next.t || 0;
+      Store.set(`scores/${ui.r}/${q}/h${ui.hole}`, next);
+    }
+    saveSeen();
   }
 
   const actions = {
@@ -739,7 +746,7 @@
     par: b => saveScore(b.dataset.p, () => ({ x: false, g: G.card(d, ui.r).par[ui.hole - 1] })),
     clear: b => {
       if (!confirm(`Fjerne scoren til ${d.players[b.dataset.p].name} på hull ${ui.hole}?`)) return false;
-      Store.set(`scores/${ui.r}/${b.dataset.p}/h${ui.hole}`, null);
+      for (const q of [b.dataset.p, G.partner(d, ui.r, b.dataset.p)].filter(Boolean)) Store.set(`scores/${ui.r}/${q}/h${ui.hole}`, null);
     },
     putts: b => saveScore(b.dataset.p, s => ({ p: s.p === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
     gir: b => saveScore(b.dataset.p, s => ({ gir: s.gir === Number(b.dataset.v) ? null : Number(b.dataset.v) })),
@@ -747,7 +754,8 @@
     pickup: b => saveScore(b.dataset.p, s => ({ x: !s.x, g: 0 })),
     joker: b => {
       const p = b.dataset.p, on = G.jokerHole(d, ui.r, p) === ui.hole;
-      Store.set(`jokers/${ui.r}/${p}`, on ? null : { h: ui.hole, t: Date.now() });
+      const j = on ? null : { h: ui.hole, t: Date.now() };
+      for (const q of [p, G.partner(d, ui.r, p)].filter(Boolean)) Store.set(`jokers/${ui.r}/${q}`, j);
     },
     compopen: b => { ui.compOpen = ui.compOpen === b.dataset.key ? null : b.dataset.key; },
     compsave: b => {
@@ -908,7 +916,7 @@
   const saveSeen = () => { try { localStorage.setItem(NKEY, JSON.stringify(seen)); } catch {} };
 
   function scoreText(data, r, p, h, s) {
-    const nm = esc(data.players[p]?.name || p), c = G.card(data, r), par = c.par[h - 1];
+    const q = G.partner(data, r, p), nm = esc(data.players[p]?.name || p) + (q ? ' + ' + esc(data.players[q]?.name || q) : ''), c = G.card(data, r), par = c.par[h - 1];
     if (s.x) return `${nm} plukket opp på hull ${h}`;
     const diff = s.g - par;
     const lab = s.g === 1 ? 'Hole in one!' : diff <= -2 ? 'Eagle' : diff === -1 ? 'Birdie' : diff === 0 ? 'Par' : diff === 1 ? 'Bogey' : diff === 2 ? 'Dobbelbogey' : '+' + diff;
@@ -937,6 +945,7 @@
   function checkNew() {
     const data = G.build(Store.data), fresh = [];
     for (const r of G.ROUNDS) for (const p of G.PIDS) for (const h of G.HOLES) {
+      if (G.isSecond(data, r, p)) { seen[`${r}/${p}/${h}`] = G.score(data, r, p, h)?.t || 0; continue; }
       const s = G.score(data, r, p, h);
       if (!G.done(s)) continue;
       const key = `${r}/${p}/${h}`, t = s.t || 0;

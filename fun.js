@@ -75,6 +75,7 @@
     for (const r of G.ROUNDS) {
       const c = G.card(d, r);
       for (const p of G.PIDS) for (const h of G.HOLES) {
+        if (G.isSecond(d, r, p)) continue;
         const s = G.score(d, r, p, h);
         if (!G.done(s) || s.x || s.g > c.par[h - 1] - 1) continue;
         const two = s.g <= c.par[h - 1] - 2 || s.g === 1;
