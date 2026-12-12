@@ -68,7 +68,7 @@
     const canJoker = !G.done(s) && (jokerHere || jokerFree);
     const chip = (act, val, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-p="${p}" data-v="${val}">${label}</button>`;
     return `<section class="card player ${jokerHere ? 'jokered' : ''}">
-      <header>${dot(p)}<b>${pairLabel(p)}</b><small class="sh">${G.partner(d, ui.r, p) ? 'lagshcp' : 'spillehcp'} ${ph}</small><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
+      <header>${dot(p)}<b>${pairLabel(p)}</b><small class="sh">${G.isScramble(d, ui.r) ? 'uten hcp' : 'spillehcp ' + ph}</small><span class="strokes" title="Handicapslag på hullet">${n > 0 ? '●'.repeat(n) : n < 0 ? '−1' : ''}</span>
         <span class="tot">${total} p</span></header>
       <div class="stepper">
         <button data-act="score" data-p="${p}" data-v="-1" aria-label="Ett slag mindre">−</button>
@@ -666,7 +666,7 @@
           <label class="field">Indeks hull 1–18 ${input(`rounds/${r}/si`, c.si.join(','))}</label>
           <label class="field">Hull med lengste drive (ett hull) ${input(`rounds/${r}/ld`, c.ld.join(','))}</label>
           <label class="field">Hull med nærmest flagget (ett par 3-hull) ${input(`rounds/${r}/ctp`, c.ctp.join(','))}</label>
-          <label class="field">Lagkamp ${select(`rounds/${r}/format`, rd.format, [['team', 'Lag mot lag (netto og slag)'], ['none', 'Ingen lagkamp'], ['best', 'Beste ball'], ['sum', 'Begge teller'], ['single', 'Singel'], ['scramble', 'Scramble (par, lagshcp 35/15)']])}</label>
+          <label class="field">Lagkamp ${select(`rounds/${r}/format`, rd.format, [['team', 'Lag mot lag (netto og slag)'], ['none', 'Ingen lagkamp'], ['best', 'Beste ball'], ['sum', 'Begge teller'], ['single', 'Singel'], ['scramble', 'Scramble (par, uten handicap)']])}</label>
           <div class="flight"><b>Flight 1</b>${fl('g1')}</div><div class="flight"><b>Flight 2</b>${fl('g2')}</div>
           ${rd.format === 'scramble' ? '<p class="muted">Scramble: plass 1+2 er ett lag og plass 3+4 er ett lag i hver flight.</p>' : ''}
           ${dup ? '<p class="warn">En spiller står to ganger eller mangler.</p>' : ''}

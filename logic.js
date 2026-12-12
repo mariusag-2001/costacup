@@ -158,7 +158,7 @@
     }).sort((a, b) => b.diff - a.diff || b.pts - a.pts || b.thru - a.thru);
   }
 
-  // Scramble: plass 1+2 og plass 3+4 i hver flight er lag. Begge på laget får samme score og lagshcp.
+  // Scramble: plass 1+2 og plass 3+4 i hver flight er lag. Begge på laget får samme score (uten handicap).
   const isScramble = (d, r) => d.rounds[r].format === 'scramble';
   function pairs(d, r) {
     const out = [];
@@ -167,12 +167,9 @@
   }
   const partner = (d, r, p) => isScramble(d, r) ? (pairs(d, r).find(x => x.includes(p))?.find(q => q !== p) || null) : null;
   const isSecond = (d, r, p) => isScramble(d, r) && pairs(d, r).some(x => x[1] === p);
-  // Lagshcp i scramble: 35 % av laveste og 15 % av høyeste spillehcp.
+  // Scramble spilles uten handicap: lagets resultat teller brutto (spillehcp 0).
   function playingHcp(d, r, p) {
-    const q = partner(d, r, p), a = indivHcp(d, r, p);
-    if (!q) return a;
-    const b = indivHcp(d, r, q);
-    return Math.round(0.35 * Math.min(a, b) + 0.15 * Math.max(a, b));
+    return isScramble(d, r) ? 0 : indivHcp(d, r, p);
   }
 
   const group = (d, r, g) => String(d.rounds[r][g] || '').split(',').filter(p => PIDS.includes(p));
